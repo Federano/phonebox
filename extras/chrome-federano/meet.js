@@ -7,7 +7,11 @@
   const byShortcut = (keys) => [...document.querySelectorAll('[role="button"][aria-label], button[aria-label]')]
     .find((b) => b.getAttribute('aria-label').toLowerCase().replace(/\s+/g, '').includes(keys));
   const leaveButton = () => document.querySelector('[jsname="CQylAd"]')
-    || [...document.querySelectorAll('button[aria-label]')].find((b) => /leave call|sair da chamada|sair da reunião/i.test(b.getAttribute('aria-label')));
+    || [...document.querySelectorAll('button[aria-label]')].find((b) => /leave call|sair da chamada|sair da reunião|sair da ligação|encerrar|desligar/i.test(b.getAttribute('aria-label')))
+    // Meet's red "hang up" button draws the Material icon "call_end", whatever its label says
+    || [...document.querySelectorAll('button')].find((b) => /call_end/.test(b.textContent || ''));
+  // the waiting room (before joining) also shows the microphone and camera: there a "join" button is on screen
+  const joinButton = () => [...document.querySelectorAll('button, [role="button"]')].find((b) => /participar agora|pedir para participar|join now|ask to join/i.test(b.textContent || b.getAttribute('aria-label') || ''));
   // on = not muted; Meet marks the microphone and camera buttons with data-is-muted
   const isOn = (b) => !b ? null : b.hasAttribute('data-is-muted') ? b.getAttribute('data-is-muted') !== 'true'
     : b.hasAttribute('aria-pressed') ? b.getAttribute('aria-pressed') === 'true' : null;
@@ -20,7 +24,7 @@
   }
 
   function report() {
-    const inCall = !!leaveButton();
+    const inCall = !!leaveButton() || (!!mic() && !joinButton());
     const msg = { type: 'federano-meet', call: inCall, code: code() };
     if (inCall) { msg.mic = isOn(mic()); msg.cam = isOn(cam()); const hb = hand(); msg.hand = hb ? hb.getAttribute('aria-pressed') === 'true' : null; }
     try {
