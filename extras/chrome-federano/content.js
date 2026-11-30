@@ -5,7 +5,9 @@
 //   draws its own video into a canvas and sends the frames: only the video, whatever tab or window is in front on the
 //   PC. Sound stays on the PC. It follows the next video in the same tab.
 (() => {
-  const FPS = 30, MAX_W = 960, QUALITY = 0.72;   // the page encodes on its own (busy) thread: a smaller picture keeps up
+  const FPS = 30, MAX_W = 960, QUALITY = 0.72;
+  // Federano economy mode (switched on the tablet): fewer and smaller frames, less work for the PC
+  let eco = false, lastSentAt = 0;   // the page encodes on its own (busy) thread: a smaller picture keeps up
   const onYouTube = /(^|\.)youtube\.com$/.test(location.hostname);
   const youTubeId = () => {
     const u = new URL(location.href);
@@ -116,7 +118,7 @@
     mirroring = true;
     try {
       port = chrome.runtime.connect({ name: 'federano-frames' });
-      port.onMessage.addListener((m) => { if (m && m.tabCapture) stopPagePipe(); else if (m && m.mirror === false) stopMirror(); else if (m && m.ready) busy = false; });
+      port.onMessage.addListener((m) => { if (m && typeof m.eco === 'boolean') { eco = m.eco; return; } if (m && m.tabCapture) stopPagePipe(); else if (m && m.mirror === false) stopMirror(); else if (m && m.ready) busy = false; });
       port.onDisconnect.addListener(() => { port = null; stopMirror(); });
     } catch (_) { mirroring = false; return; }
     if (!startFramePipe()) timer = setInterval(sendFrame, Math.round(1000 / FPS));
@@ -166,7 +168,10 @@
   }
 
   async function encodeAndSend(source, srcW, srcH, ts) {
-    const scale = Math.min(1, MAX_W / srcW);
+    const now = performance.now();
+    if (eco && now - lastSentAt < 1000 / 12) { busy = false; return; }
+    lastSentAt = now;
+    const scale = Math.min(1, (eco ? 640 : MAX_W) / srcW);
     const w = Math.round(srcW * scale), h = Math.round(srcH * scale);
     if (!canvas || canvas.width !== w || canvas.height !== h) { canvas = new OffscreenCanvas(w, h); ctx = canvas.getContext('2d', { alpha: false }); }
     ctx.drawImage(source, 0, 0, w, h);

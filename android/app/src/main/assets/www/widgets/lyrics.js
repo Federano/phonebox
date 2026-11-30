@@ -1,4 +1,4 @@
-import { API, D, PANEL_HEADERS, api, averageColor, curPage, h, haptic, idle, media as liveMedia, pages, streaming, toast } from '../main.js';
+import { API, D, PANEL_HEADERS, api, averageColor, bridge, curPage, h, haptic, idle, media as liveMedia, pages, streaming, toast } from '../main.js';
 import { W } from '../registry.js';
 import { mirrorNow } from '../mirror.js';
 
@@ -189,7 +189,17 @@ W.lyrics = {
     let vidView = 'lyrics', vidKey = '', vidWords = null;
     try { vidView = localStorage.getItem('federano.videoView') || 'lyrics'; } catch (_) {}
     vidBtn.onclick = () => { haptic(); mirrorNow(m?.title); };
+    // no lyrics in the database: a Google search for them opens on the tablet
+    const searchLyrics = () => {
+      haptic();
+      const q = `${m?.title || ''} ${m?.artist || ''} letra`.replace(/\s*[\(\[][^\)\]]*[\)\]]/g, '').trim();
+      if (!bridge?.openVideo || !bridge.openVideo(`https://www.google.com/search?q=${encodeURIComponent(q)}`)) toast('Atualize o app do tablet para buscar a letra.', 'err');
+    };
+    const findBtn = h('button', 'ly-vbtn ly-find', 'Buscar a letra'); findBtn.hidden = true; findBtn.onclick = searchLyrics;
+    // the Chrome extension tells the PC about YouTube videos; without it there is no clock, list or Meet
+    const extNote = h('div', 'ly-ext', 'A extensão do Chrome não está respondendo. Abra chrome://extensions no PC e recarregue o Federano (ou instale pela pasta extras/chrome-federano).'); extNote.hidden = true;
     lyrBtn.onclick = () => {
+      if (lyrBtn.dataset.find === '1') { searchLyrics(); return; }
       haptic(); vidView = vidView === 'lyrics' ? 'info' : 'lyrics';
       try { localStorage.setItem('federano.videoView', vidView); } catch (_) {}
       clearTimeout(timer); key = ''; poll();
@@ -324,7 +334,7 @@ W.lyrics = {
     }
     if (!reducedMotion.matches) raf = requestAnimationFrame(animate);
     box.append(
-      h('div', 'ly-main', bgPhoto, h('div', 'ly-bgveil'), fx, vig, h('div', 'ly-top', h('div', 'ly-chipw', chip, h('span', 'ly-talk', h('b'), h('b'), h('b'))), h('div', 'ly-topr', vidBtn, lyrBtn, trBtn, fsBtn)), h('div', 'ly-words', list, note, pod)),
+      h('div', 'ly-main', bgPhoto, h('div', 'ly-bgveil'), fx, vig, h('div', 'ly-top', h('div', 'ly-chipw', chip, h('span', 'ly-talk', h('b'), h('b'), h('b'))), h('div', 'ly-topr', vidBtn, lyrBtn, findBtn, trBtn, fsBtn)), h('div', 'ly-words', list, note, pod), extNote),
       h('div', 'ly-card', pic, h('div', 'ly-meta', title, artist), h('div', 'ly-prog', bar, times), ctl, ctl2, qHead, queue, sheet));
     // the next songs; tapping one plays it (Spotify connected in the settings)
     let qKey = '', lastQueue = [];
@@ -563,13 +573,14 @@ W.lyrics = {
     function fillLines(data) {
       inner.replaceChildren(); lines = []; active = -2;
       box.classList.remove('ly-plain', 'ly-none');
-      note.textContent = '';
+      note.textContent = ''; findBtn.hidden = true;
       const tr = Array.isArray(data?.trans) ? data.trans : null;
       trBtn.hidden = !tr;
       const line = (text, i, cls) => { const el = h('div', 'ly-line' + (cls || ''), h('span', 'ly-txt', text)); if (tr && tr[i]) el.append(h('span', 'ly-tl', tr[i])); return el; };
       if (!data || !data.found || data.instrumental || (!data.lines?.length && !data.plain)) {
         box.classList.add('ly-none');
         note.textContent = data?.instrumental ? 'Instrumental' : 'Letra não encontrada para esta música.';
+        findBtn.hidden = !!data?.instrumental || box.classList.contains('ly-video');
         return;
       }
       if (data.lines?.length) {
@@ -659,8 +670,9 @@ W.lyrics = {
                 vidWords = j.lyrics;
               }
               const has = !!(vidWords?.found && !vidWords.instrumental && (vidWords.lines?.length || vidWords.plain));
-              lyrBtn.textContent = has ? (vidView === 'lyrics' ? 'Detalhes' : 'Letra') : (j.pending ? 'Letra…' : 'Sem letra');
-              lyrBtn.disabled = !has;
+              lyrBtn.textContent = has ? (vidView === 'lyrics' ? 'Detalhes' : 'Letra') : (j.pending ? 'Letra…' : 'Buscar a letra');
+              lyrBtn.disabled = !has && !!j.pending; lyrBtn.dataset.find = !has && !j.pending ? '1' : '';
+              extNote.hidden = j.extension !== false;
               if (has && vidView === 'lyrics') {
                 // the song's lyrics, shown like Spotify's; the picture is the video's own (YouTube, in high quality)
                 j.lyrics = vidWords; j.pending = false; j.artistImage = j.image || null; j.artistPending = false;

@@ -4,6 +4,7 @@
 // Video only: the tab's sound keeps playing on the PC as usual.
 const AGENT = 'http://127.0.0.1:8775/api';
 const FPS = 30, MAX_W = 1280, QUALITY = 0.72;
+let eco = false;   // Federano economy mode, from the agent's answer: 12 frames a second, 640 px wide
 
 let session = null;   // { tab, stream, reader, rect }
 
@@ -61,7 +62,7 @@ async function start(streamId, tab, rect) {
     }
     // wait (up to 2 s) for the video rectangle so the tablet never shows the whole page
     // a few ms of slack: the tab sends ~30 frames a second with jitter, and a frame 1 ms early must not be dropped
-    if (busy >= 2 || now - last < 1000 / FPS - 6 || (!s.rect && now - s.started < 2000)) { frame.close(); continue; }
+    if (busy >= 2 || now - last < 1000 / (eco ? 12 : FPS) - 6 || (!s.rect && now - s.started < 2000)) { frame.close(); continue; }
     last = now; busy++;
     const mySeq = ++frameSeq;   // counts on across sessions, like sentSeq
     try {
@@ -75,7 +76,7 @@ async function start(streamId, tab, rect) {
       }
       const sx = Math.max(0, Math.round(cx + r.fx * cw)), sy = Math.max(0, Math.round(cy + r.fy * ch));
       const sw = Math.min(fw - sx, Math.round(r.fw * cw)), sh = Math.min(fh - sy, Math.round(r.fh * ch));
-      const scale = Math.min(1, MAX_W / sw);
+      const scale = Math.min(1, (eco ? 640 : MAX_W) / sw);
       const w = Math.max(2, Math.round(sw * scale)), h = Math.max(2, Math.round(sh * scale));
       const t0 = performance.now();
       const st = stats; stats = '';
@@ -107,6 +108,7 @@ function send(s, url, body, onDone) {
     .then((j) => {
       onDone(performance.now() - t);
       if (j.rect && session === s) s.rect = j.rect;           // where the video is in the tab (from the agent)
+      if (typeof j.eco === 'boolean') eco = j.eco;
       if (j.mirror !== true && session === s) stop();         // the tablet closed it
     })
     .catch(() => {})

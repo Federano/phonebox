@@ -65,7 +65,15 @@ export function openMirror(title) {
   music.className = 'mirror-mini mirror-music';
   music.setAttribute('aria-label', 'Voltar para a música e a letra');
   music.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>';
-  el.append(img, label, fps, ctl.el, music, mini, close);
+  // economy: fewer and smaller frames (less work for the PC); remembered on this tablet
+  const eco = document.createElement('button');
+  eco.className = 'mirror-mini mirror-eco';
+  const ecoOn = () => { try { return localStorage.getItem('federano.mirrorEco') === '1'; } catch (_) { return false; } };
+  const paintEco = () => { eco.textContent = 'ECO'; eco.classList.toggle('on', ecoOn()); eco.setAttribute('aria-label', ecoOn() ? 'Modo econômico ligado' : 'Modo econômico desligado'); };
+  const sendEco = () => fetch(`${API}/mirror/eco?on=${ecoOn()}`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS }).catch(() => {});
+  eco.onclick = () => { haptic(); try { localStorage.setItem('federano.mirrorEco', ecoOn() ? '0' : '1'); } catch (_) {} paintEco(); sendEco(); toast(ecoOn() ? 'Modo econômico: o PC envia menos quadros.' : 'Qualidade normal.'); };
+  paintEco(); sendEco();
+  el.append(img, label, fps, ctl.el, eco, music, mini, close);
   document.body.append(el);
 
   // ---- floating bubble while minimized: live thumbnail, drag it anywhere, tap to come back

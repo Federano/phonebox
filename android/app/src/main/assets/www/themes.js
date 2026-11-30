@@ -1,4 +1,5 @@
-import { closeOverview, curPage, gotoPageRef, h, haptic, homeIndex, openNowPlaying, openOverview, pages, toast } from './main.js';
+import { cfg, closeOverview, curPage, gotoPageRef, h, haptic, homeIndex, openNowPlaying, openOverview, pages, runShortcut, toast } from './main.js';
+import { shortcutAppIcon } from './shortcut-icons.js';
 
 // ---------------------------------------------------------------- Federano: themes
 // "Temas" (overview › Temas): the panel's look, chosen on this tablet. Tema 00 is the look the panel always had; Tema 01
@@ -99,9 +100,17 @@ const addBtn = railBtn('add', 'Atalho', () => openPins(), '<path d="M12 5v14M5 1
 let pins = [];
 try { pins = JSON.parse(localStorage.getItem('federano.railPins') || '[]').filter((x) => typeof x === 'string'); } catch (_) {}
 const savePins = () => { try { localStorage.setItem('federano.railPins', JSON.stringify(pins)); } catch (_) {} drawPins(); };
+// a pin is a page ("<page id>") or one of the PC's shortcuts ("sc:<shortcut id>": runs it, like its key)
+const BOLT = '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
+const scOf = (id) => id.startsWith('sc:') ? (cfg.shortcuts || []).find((x) => x.id === id.slice(3)) : null;
+const validPins = () => pins.filter((id) => pages.some((p) => p.id === id) || scOf(id));
 function drawPins() {
-  pinBox.replaceChildren(...pins.map((id) => pages.find((p) => p.id === id)).filter(Boolean)
-    .map((p) => { const b = railBtn('pin', p.title || p.id, () => gotoPageRef(p.id), pageIcon(p)); b.dataset.page = p.id; return b; }));
+  pinBox.replaceChildren(...validPins().map((id) => {
+    const sc = scOf(id);
+    if (sc) { const b = railBtn('pin', sc.label || sc.id, () => runShortcut(b, sc.id), shortcutAppIcon(sc)?.paths || BOLT); b.dataset.sc = sc.id; return b; }
+    const p = pages.find((x) => x.id === id);
+    const b = railBtn('pin', p.title || p.id, () => gotoPageRef(p.id), pageIcon(p)); b.dataset.page = p.id; return b;
+  }));
 }
 function openPins() {
   const list = h('div', 'th-list f-pin-list');
@@ -112,8 +121,18 @@ function openPins() {
     row.onclick = () => { haptic(); pins = on ? pins.filter((x) => x !== p.id) : [...pins, p.id]; savePins(); box.remove(); openPins(); };
     list.append(row);
   }
+  // the PC's actions (the Shortcuts page's keys): pinned, a tap runs them on the PC
+  const acts = (cfg.shortcuts || []).filter((x) => x && x.id);
+  if (acts.length) list.append(h('div', 'f-pin-sec', 'Ações do PC'));
+  for (const sc of acts) {
+    const id = 'sc:' + sc.id, on = pins.includes(id);
+    const ic = h('i', 'f-pin-ic'); ic.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shortcutAppIcon(sc)?.paths || BOLT}</svg>`;
+    const row = h('button', 'f-pin' + (on ? ' on' : ''), ic, h('b', null, sc.label || sc.id), h('span', null, on ? 'Na barra ✓' : 'Adicionar'));
+    row.onclick = () => { haptic(); pins = on ? pins.filter((x) => x !== id) : [...pins, id]; savePins(); box.remove(); openPins(); };
+    list.append(row);
+  }
   const close = h('button', 'th-close', '×'); close.setAttribute('aria-label', 'Fechar');
-  const box = h('div', 'th-sheet', h('div', 'th-head', h('b', null, 'Atalhos da barra'), h('span', null, 'Toque numa página para colocar ou tirar da barra lateral.'), close), list);
+  const box = h('div', 'th-sheet', h('div', 'th-head', h('b', null, 'Atalhos da barra'), h('span', null, 'Toque numa página ou ação do PC para colocar ou tirar da barra lateral.'), close), list);
   box.id = 'railPins';
   close.onclick = () => { haptic(); box.remove(); };
   document.getElementById('railPins')?.remove();
@@ -144,7 +163,7 @@ setInterval(() => {
     b.classList.toggle('on', n >= 0 && n === curPage);
   });
   for (const b of pinBox.children) b.classList.toggle('on', pages[curPage]?.id === b.dataset.page);
-  if (pinBox.children.length !== pins.filter((id) => pages.some((p) => p.id === id)).length) drawPins();
+  if (pinBox.children.length !== validPins().length) drawPins();
 }, 500);
 
 applyTheme();

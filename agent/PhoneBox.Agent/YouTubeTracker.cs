@@ -137,8 +137,13 @@ public sealed partial class YouTubeTracker
     private int? _pauseTab;
 
     /// <summary>Stores a tab's report; returns true when this tab's video has just started playing.</summary>
+    private long _lastAnyReport;
+    /// <summary>Federano: the Chrome extension reported something in the last 15 s (a tab with a video).</summary>
+    public bool ExtensionAlive => Interlocked.Read(ref _lastAnyReport) is var t && t != 0 && Stopwatch.GetElapsedTime(t) < TimeSpan.FromSeconds(15);
+
     public bool ReportTab(int tab, bool playing)
     {
+        Interlocked.Exchange(ref _lastAnyReport, Stopwatch.GetTimestamp());
         lock (_gate)
         {
             if (playing && tab >= 0) _playingTab = (tab, Stopwatch.GetTimestamp());

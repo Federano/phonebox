@@ -228,8 +228,14 @@ W.meetings = {
           for (let t = a; t <= b; t += 3600000) hrs.push(t);
           alt.dataset.a = a; alt.dataset.b = b;
           const later = evs.filter((e) => cur && e.start > cur.start).slice(0, 4);
+          // meetings at the same time sit side by side: each takes the first free lane, and shares the width with the
+          // meetings it overlaps
+          const lane = [], ends = [];
+          evs.forEach((e, k) => { let l = ends.findIndex((t) => t <= e.start); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = e.end; lane[k] = l; });
+          const of = evs.map((e, k) => 1 + Math.max(lane[k], ...evs.map((x, i) => (i !== k && x.start < e.end && e.start < x.end ? lane[i] : 0))));
+          const lw = (k) => `left:${lane[k] / of[k] * 100}%;width:calc(${100 / of[k]}% - ${of[k] > 1 ? 4 : 0}px);right:auto`;
           alt.innerHTML = `<div class="mt-d"><div class="mt-d-day"><div class="mt-d-in">${hrs.map((t) => `<span class="hr" style="top:${y(t)}%">${String(new Date(t).getHours()).padStart(2, '0')}h</span>`).join('')}
-              ${evs.map((e, k) => `<div class="blk${e.end <= now ? ' past' : ''}${k === ci ? ' next' : ''}" style="top:${y(e.start)}%;height:${Math.max(4, y(e.end) - y(e.start))}%"${e.meet && e.end > now && !call ? ` data-act="join:${k}"` : ''}><b>${esc(e.title)}</b><span>${hm(e.start)}</span></div>`).join('')}<i class="nowl"></i></div>${empty}</div>
+              ${evs.map((e, k) => `<div class="blk${e.end <= now ? ' past' : ''}${k === ci ? ' next' : ''}" style="top:${y(e.start)}%;height:${Math.max(4, y(e.end) - y(e.start))}%;${lw(k)}"${e.meet && e.end > now && !call ? ` data-act="join:${k}"` : ''}><b>${esc(e.title)}</b><span>${hm(e.start)}</span></div>`).join('')}<i class="nowl"></i></div>${empty}</div>
             <div class="mt-d-side"><div class="mt-d-next">${head}<div class="mt-a-cd"></div><div class="mt-a-row">${cur && cur.meet && !call ? `<button class="mt-a-join solid" data-act="join:${ci}">Entrar</button>` : ''}</div></div>
               <div class="mt-d-later"><div class="mt-lbl">Depois</div>${later.length ? later.map((e) => `<div class="li"><span>${hm(e.start)}</span><b>${esc(e.title)}</b></div>`).join('') : '<div class="mt-sub">Nada depois desta.</div>'}</div>
               ${CTL(call)}</div></div>`;

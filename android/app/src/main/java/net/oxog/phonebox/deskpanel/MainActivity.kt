@@ -590,7 +590,9 @@ class MainActivity : Activity(), SensorEventListener {
             if (!ok(key)) return false
             val uri = try { android.net.Uri.parse(url) } catch (_: Exception) { return false }
             val host = uri.host?.lowercase() ?: return false
-            if (uri.scheme != "https" || host !in setOf("www.youtube.com", "youtube.com", "m.youtube.com", "youtu.be")) return false
+            // YouTube videos, and a Google search for a song's lyrics ("Buscar a letra")
+            val search = host == "www.google.com" && uri.path == "/search"
+            if (uri.scheme != "https" || (host !in setOf("www.youtube.com", "youtube.com", "m.youtube.com", "youtu.be") && !search)) return false
             runOnUiThread {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

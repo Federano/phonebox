@@ -114,7 +114,9 @@ chrome.runtime.onConnect.addListener((port) => {
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const r = await fetch(`${AGENT}/mirror/push?tab=${tab}&ts=${Number(m.ts) || 0}`, { method: 'POST', body: bytes, headers: { 'Content-Type': 'image/jpeg' }, cache: 'no-store' });
-      mirror = r.ok ? (await r.json()).mirror === true : false;
+      const j = r.ok ? await r.json() : {};
+      mirror = j.mirror === true;
+      if (j.eco === true || j.eco === false) { try { port.postMessage({ eco: j.eco }); } catch (_) {} }
     } catch (_) { mirror = false; }
     inFlight = false;
     if (!mirror) { stopped = true; waiting = null; try { port.postMessage({ mirror: false }); } catch (_) {} return; }

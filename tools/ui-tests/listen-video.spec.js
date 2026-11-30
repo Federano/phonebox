@@ -162,7 +162,7 @@ async function videoFixture(page, options = {}) {
 
 test('a failed video lookup asks again and enables lyrics when the agent recovers', async ({ page }) => {
   const ly = await videoFixture(page, { missing: true });
-  await expect(ly.getByRole('button', { name: 'Sem letra' })).toBeDisabled();
+  await expect(ly.getByRole('button', { name: 'Buscar a letra' })).toBeEnabled();   // no lyrics: a search for them on the tablet
   await page.evaluate(() => { window.__videoAvailable = true; });
   await expect(ly.locator('.ly-line.on')).toHaveText('Linha fictícia atual');
   await expect(ly.getByRole('button', { name: 'Detalhes' })).toBeEnabled();
@@ -343,4 +343,21 @@ test('the mirrored video has a button back to the music screen', async ({ page }
   await expect(page.locator('.mirror')).toHaveCount(0);
   await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).curPage)).toBe(1);
   expect(errors).toEqual([]);
+});
+
+test('"Só ouvir" warns when the Chrome extension is not answering', async ({ page }) => {
+  await page.goto('/panel/');
+  await page.evaluate(() => {
+    localStorage.clear(); localStorage.setItem('federano.listenVideo', '1');
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages: [{ id: 'letra', title: 'Letra', enabled: true, widgets: [{ id: 'ly', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: {} }] }] }));
+  });
+  await page.reload();
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = (url, init) => String(url).includes('/lyrics/now') ? Promise.resolve(new Response(JSON.stringify({ playing: true, key: 'video|Chrome|Clipe', kind: 'video', extension: false,
+      media: { app: 'Chrome', title: 'Clipe', artist: 'Canal', album: '', playing: true, posMs: 1000, durMs: 200000, artId: 0, canSeek: true, ageMs: 0 },
+      lyrics: { found: false, instrumental: false, plain: '', lines: [] }, pending: false, posOffsetMs: 0 }))) : real(url, init);
+  });
+  await expect(page.locator('.w.ly .ly-ext')).toBeVisible({ timeout: 12000 });
+  await expect(page.locator('.w.ly .ly-ext')).toContainText('extensão do Chrome');
 });

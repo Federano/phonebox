@@ -83,3 +83,16 @@ public class YouTubeQueueTests
         Assert.Null(yt.TakePlay());
     }
 }
+
+/// <summary>Federano: the tablet warns when the Chrome extension has gone quiet.</summary>
+public class ExtensionAliveTests
+{
+    [Fact]
+    public void AliveAfterAReportOnly()
+    {
+        var yt = new YouTubeTracker();
+        Assert.False(yt.ExtensionAlive);
+        yt.ReportTab(3, true);
+        Assert.True(yt.ExtensionAlive);
+    }
+}

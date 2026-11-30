@@ -935,15 +935,17 @@ app.MapPost("/api/mirror/push", async (int? tab, long? ts, bool? probe, HttpRequ
     // the answer carries the video's rectangle in that tab, so the tab capture crops to just the video
     var pr = yt.PageRectOf(tb);
     object? rect = pr is null ? null : new { fx = pr.Fx, fy = pr.Fy, fw = pr.Fw, fh = pr.Fh, ar = pr.Ar };
-    if (probe == true) return Results.Json(new { mirror = true, rect });
+    if (probe == true) return Results.Json(new { mirror = true, rect, eco = mirror.Eco });
     if (req.Query.ContainsKey("src")) app.Logger.LogInformation("mirror stats: {Stats}", req.QueryString.Value);
     using var ms = new MemoryStream();
     await req.Body.CopyToAsync(ms, ct);
     if (ms.Length > 3_000_000) return Results.BadRequest();
     var ok = mirror.PushFrame(tb, ms.ToArray(), ts ?? 0);
     if (mirror.Latency.TakeSummary(TimeSpan.FromSeconds(3)) is { } lat) app.Logger.LogInformation("mirror latency: {Latency}", lat);
-    return Results.Json(new { mirror = ok, rect });
+    return Results.Json(new { mirror = ok, rect, eco = mirror.Eco });
 });
+// Federano: the mirror's economy mode, switched on the tablet (fewer and smaller frames: less work for the PC)
+app.MapPost("/api/mirror/eco", (bool? on, MirrorCapture mirror) => { mirror.Eco = on == true; return Results.Json(new { ok = true, eco = mirror.Eco }); });
 // Federano: "ver no tablet?" pop-up. The tablet polls the offer and answers it.
 app.MapGet("/api/mirror/offer", (MirrorOffers offers, MirrorCapture mirror) =>
     Results.Json(new { offer = offers.Current(), open = mirror.TakeOpenRequest(), title = mirror.Title }));
@@ -1006,7 +1008,7 @@ app.MapGet("/api/lyrics/now", async (string? have, bool? any, MediaMonitor media
         var image = yt.Current() is { } v && !string.IsNullOrEmpty(v.Title) && (m.Title.Contains(v.Title, StringComparison.OrdinalIgnoreCase) || v.Title.Contains(m.Title, StringComparison.OrdinalIgnoreCase))
             ? $"https://i.ytimg.com/vi/{v.VideoId}/maxresdefault.jpg" : null;
         return Results.Json(new { playing = true, key = vkey, kind = "video", media = m, image, song, singer,
-            lyrics = vwords, pending = vpending, posOffsetMs = 0, clockSource = videoClock is null ? "system" : "youtube",
+            lyrics = vwords, pending = vpending, posOffsetMs = 0, clockSource = videoClock is null ? "system" : "youtube", extension = yt.ExtensionAlive || m.App != "Chrome" || !m.Playing,
             clockRate = videoClock?.PlaybackRate ?? 1, clockAdvancing = videoClock?.Advancing ?? m.Playing,
             clockAd = videoClock?.IsAd ?? false, clockVideoId = videoClock?.VideoId,
             queue = yt.Queue().Select(q => new { id = q.Id, name = q.Title, artist = q.Channel, yt = true }) });
