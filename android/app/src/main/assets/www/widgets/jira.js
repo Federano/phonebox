@@ -171,8 +171,13 @@ W.jira = {
     const pill = h('div', 'jr-pill');
     const filters = h('div', 'jr-filters', pill, fb('all', 'TODOS'), fb('wait', 'AGUARDANDO CLIENTE'), fb('today', 'MEET DO DIA'), fb('done', 'FINALIZADOS'), fb('handled', 'TRATADOS'), search, daily);
     const tags = h('div', 'jr-tags');
+    let groupCollapsed = false, groupOpening = false;
+    const groupbar = h('div', 'jr-groupbar'); groupbar.hidden = true;
+    groupbar.setAttribute('aria-label', 'Abrir chamados por tag');
+    const groupToggle = h('button', 'jr-group-toggle', 'Abrir grupo no navegador'); groupToggle.hidden = true;
+    groupToggle.onclick = () => { haptic(); groupCollapsed = false; draw(); };
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
-    box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'JIRA'), stats), sync), filters, tags, note, list);
+    box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'JIRA'), stats), sync), filters, tags, groupToggle, groupbar, note, list);
     let colors = {};
     const mark = (s, needle) => { const e = esc(s); if (!needle) return e; const i = String(s).toLowerCase().indexOf(needle); return i < 0 ? e : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + needle.length)) + '</mark>' + esc(s.slice(i + needle.length)); };
     const row = (t, past, needle) => {
@@ -220,9 +225,34 @@ W.jira = {
         const b = h('button', 'jr-tag2' + (tagSel.has(s) ? ' on' : ''), s, h('i', null, String(per[s])));
         b.style.color = colors[s] || ''; b.setAttribute('aria-pressed', String(tagSel.has(s)));
         if (s === popTag) { b.classList.add('pop'); popTag = ''; }   // 3. the tapped tag hops
-        b.onclick = () => { haptic(); tagSel.has(s) ? tagSel.delete(s) : tagSel.add(s); popTag = s; draw(); };
+        b.onclick = () => { haptic(); tagSel.has(s) ? tagSel.delete(s) : tagSel.add(s); popTag = s; groupCollapsed = false; draw(); };
         return b;
       }), ...(tagSel.size ? [Object.assign(h('button', 'jr-clear', 'limpar'), { onclick: () => { haptic(); tagSel.clear(); draw(); } })] : []));
+      groupbar.hidden = !tagSel.size || groupCollapsed;
+      groupToggle.hidden = !tagSel.size || !groupCollapsed;
+      groupbar.replaceChildren();
+      if (tagSel.size && !groupCollapsed) {
+        const detail = h('div', 'jr-group-detail', 'Abrir no Chrome do trabalho', h('span', null, 'Todos desta tag nesta aba, mesmo com busca ativa'));
+        const close = h('button', 'jr-group-close', 'Recolher');
+        close.onclick = () => { haptic(); groupCollapsed = true; draw(); };
+        groupbar.append(detail);
+        for (const status of tagSel) {
+          const button = h('button', 'jr-group-open', status + ' · ' + per[status] + (per[status] === 1 ? ' chamado' : ' chamados'));
+          button.disabled = groupOpening;
+          button.onclick = async () => {
+            if (groupOpening) return;
+            haptic(); groupOpening = true;
+            const path = '/jira/group?tag=' + encodeURIComponent(status) + '&scope=' + encodeURIComponent(filter) + '&project=' + encodeURIComponent(proj);
+            draw();
+            try {
+              const result = await post(path);
+              toast(result.ok ? 'Abrindo ' + result.count + ' chamados no grupo ' + status + '…' : result.error || 'Não consegui abrir o grupo.', result.ok ? '' : 'err');
+            } finally { groupOpening = false; draw(); }
+          };
+          groupbar.append(button);
+        }
+        groupbar.append(close);
+      }
       const needle = q.trim().toLowerCase();
       const shown = base.filter((t) => (!tagSel.size || tagSel.has(t.status)) && (!needle || `${t.key} ${t.title} ${t.client}`.toLowerCase().includes(needle)));
       list.replaceChildren(...shown.map((t) => row(t, filter === 'today' || filter === 'handled' || filter === 'done', needle)));

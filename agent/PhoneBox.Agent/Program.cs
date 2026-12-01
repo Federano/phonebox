@@ -647,6 +647,14 @@ app.MapPost("/api/jira/daily", (JiraHub jira, ConfigStore cfg, ILogger<Program> 
     catch (Exception ex) { log.LogWarning("jira: could not open the daily cases: {Msg}", ex.Message); return Results.Json(new { ok = false, error = "Não consegui abrir o navegador do PC." }); }
     return Results.Json(new { ok = true, count = keys.Length });
 });
+app.MapPost("/api/jira/group", (string? tag, string? scope, string? project, JiraHub jira, ConfigStore cfg, ILogger<Program> log) =>
+{
+    var urls = jira.TagGroupUrls(tag, scope ?? "all", project);
+    if (urls.Length == 0) return Results.Json(new { ok = false, error = "Nenhum chamado com essa tag nesta aba." });
+    try { foreach (var url in urls) WorkBrowser.Open(url, cfg.Get().Federano.WorkChromeProfile); }
+    catch (Exception ex) { log.LogWarning("jira: could not open a tag group: {Msg}", ex.Message); return Results.Json(new { ok = false, error = "Não consegui abrir o navegador do PC." }); }
+    return Results.Json(new { ok = true, count = urls.Length, group = tag });
+});
 // show the Meet tab on the tablet (the same mirroring as videos: the extension sends the tab's main video)
 app.MapPost("/api/meet/mirror", (MeetHub meet, MirrorCapture mirror) =>
 {

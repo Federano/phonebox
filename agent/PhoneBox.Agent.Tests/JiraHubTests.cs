@@ -64,4 +64,94 @@ public class JiraHubTests
         j.Report(r, 1);
         Assert.Null(j.Site);
     }
+
+    private static JsonObject Case(string key, string status, string updated, string cat = "indeterminate") => new()
+    {
+        ["key"] = key, ["status"] = status, ["updated"] = updated, ["cat"] = cat,
+    };
+
+    [Fact]
+    public void OneCurrentSituationAcrossLiveAndCachedListsWithoutDuplicateCases()
+    {
+        var j = new JiraHub();
+        var r = Rep(true);
+        r["open"] = new JsonArray(Case("SUP-10", "AGUARDANDO MEET", "2026-12-01T15:00:00-03:00"));
+        r["today"] = new JsonArray(Case("SUP-10", "AGUARDANDO PRODUTO", "2026-12-01T14:00:00-03:00"));
+        r["handled"] = new JsonArray(Case("SUP-10", "AGUARDANDO PRODUTO", "2026-12-01T14:00:00-03:00"),
+            Case("SUP-10", "AGUARDANDO PRODUTO", "2026-12-01T14:00:00-03:00"));
+        j.Report(r, 1000);
+        foreach (var name in new[] { "open", "today", "handled" })
+        {
+            var t = Assert.Single(j.Snapshot(1000)[name]!.AsArray());
+            Assert.Equal("AGUARDANDO MEET", t!["status"]!.ToString());
+        }
+        Assert.Empty(j.TagGroupUrls("AGUARDANDO PRODUTO", "handled"));
+        Assert.Single(j.TagGroupUrls("AGUARDANDO MEET", "handled"));
+        // The extension's input object is not mutated by normalization or a later caller.
+        Assert.Equal("AGUARDANDO PRODUTO", r["today"]![0]!["status"]!.ToString());
+        r["open"]![0]!["status"] = "OUTRA";
+        Assert.Equal("AGUARDANDO MEET", j.Snapshot(1000)["open"]![0]!["status"]!.ToString());
+        r["open"] = new JsonArray();
+        j.Report(r, 2000); // live membership disappeared, and the cached copy still has the older status
+        Assert.Equal("AGUARDANDO MEET", j.Snapshot(2000)["today"]![0]!["status"]!.ToString());
+        Assert.Empty(j.Snapshot(2000)["open"]!.AsArray());
+    }
+
+    [Fact]
+    public void NewestVersionWinsRegardlessOfListAndAReopenedCaseLeavesDone()
+    {
+        var j = new JiraHub();
+        var r = Rep(true);
+        r["open"] = new JsonArray(Case("SUP-10", "ENCERRADO", "2026-12-01T17:00:00Z", "done"));
+        r["today"] = new JsonArray(Case("SUP-10", "AGUARDANDO MEET", "2026-12-01T15:00:00-03:00"));
+        r["handled"] = new JsonArray(Case("SUP-10", "ENCERRADO", "inválida", "done"));
+        j.Report(r, 1000);
+        Assert.Empty(j.TagGroupUrls("ENCERRADO", "done"));
+        Assert.Single(j.TagGroupUrls("AGUARDANDO MEET", "all"));
+        Assert.Equal("indeterminate", j.Snapshot(1000)["handled"]![0]!["cat"]!.ToString());
+    }
+
+    [Fact]
+    public void TagGroupsRespectMembershipCurrentStatusAndSafeUniqueUrls()
+    {
+        var j = new JiraHub();
+        var r = Rep(true);
+        const string tag = "AGUARDANDO PRODUTO / REVISÃO & QA";
+        r["open"] = new JsonArray(Case("SUP-10", tag, ""), Case("SUP-10", tag, ""), Case("SUP-11", "AGUARDANDO MEET", ""));
+        r["today"] = new JsonArray(Case("SUP-20", tag, ""));
+        r["handled"] = new JsonArray(Case("OP-30", "CLOSED", "", "done"));
+        j.Report(r, 1000);
+        Assert.Equal([$"https://polibras.atlassian.net/browse/SUP-10#federano-tag={Uri.EscapeDataString(tag)}"], j.TagGroupUrls(tag));
+        Assert.Contains("/SUP-20#", Assert.Single(j.TagGroupUrls(tag, "today")));
+        Assert.Contains("/OP-30#", Assert.Single(j.TagGroupUrls("CLOSED", "done")));
+        Assert.Empty(j.TagGroupUrls("CLOSED"));
+        Assert.Empty(j.TagGroupUrls(tag, "wait"));
+        Assert.Empty(j.TagGroupUrls(tag, "unknown"));
+        Assert.Empty(j.TagGroupUrls("CLOSED", "done", "SUP"));
+        Assert.Single(j.TagGroupUrls("CLOSED", "done", "OP"));
+        Assert.Empty(j.TagGroupUrls(tag, "all", "bad"));
+        Assert.Empty(j.TagGroupUrls("missing"));
+        Assert.Empty(j.TagGroupUrls(new string('a', 121)));
+        Assert.Empty(j.TagGroupUrls("x\ny"));
+        Assert.True(Lan.AllowedOverLan("/api/jira/group"));
+        Assert.False(Lan.AllowedOverLan("/api/jira/report"));
+    }
+
+    [Fact]
+    public void OldPersistedCachesAreNormalizedOnRestart()
+    {
+        var f = Path.Combine(Path.GetTempPath(), "jira-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var r = Rep(true);
+            r["open"] = new JsonArray(Case("SUP-10", "AGUARDANDO MEET", "2026-12-01T18:00:00Z"));
+            r["today"] = new JsonArray(Case("SUP-10", "AGUARDANDO PRODUTO", "2026-12-01T17:00:00Z"));
+            File.WriteAllText(f, new JsonObject { ["last"] = r, ["at"] = 1000 }.ToJsonString());
+            var j = new JiraHub(f);
+            Assert.Equal("AGUARDANDO MEET", j.Snapshot(1000)["today"]![0]!["status"]!.ToString());
+            j.Report(Rep(false), 2000);
+            Assert.Single(j.TagGroupUrls("AGUARDANDO MEET", "today"));
+        }
+        finally { File.Delete(f); }
+    }
 }

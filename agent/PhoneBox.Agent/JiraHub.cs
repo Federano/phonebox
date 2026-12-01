@@ -20,6 +20,7 @@ public sealed partial class JiraHub
         {
             if (file is null || !File.Exists(file) || JsonNode.Parse(File.ReadAllText(file)) is not JsonObject o) return;
             if (o["last"] is JsonObject last && ValidSite(last["site"]?.GetValue<string>())) _last = (JsonObject)last.DeepClone();
+            if (_last is not null) NormalizeCases(_last);
             _at = o["at"]?.GetValue<long>() ?? 0;
             _events.AddRange((o["events"] as JsonArray ?? []).OfType<JsonObject>().Select(e => (JsonObject)e.DeepClone()));
         }
@@ -52,7 +53,10 @@ public sealed partial class JiraHub
         {
             if (r["ok"]?.GetValue<bool>() == true)
             {
-                _last = r; _at = nowMs;
+                var current = (JsonObject)r.DeepClone();
+                NormalizeCases(current, _last?["site"]?.ToString() == current["site"]?.ToString() ? _last : null);
+                _last = current;
+                _at = nowMs;
                 foreach (var e in (r["events"] as JsonArray ?? []).OfType<JsonObject>())
                     if (!_events.Any(x => x["id"]?.ToString() == e["id"]?.ToString())) _events.Add((JsonObject)e.DeepClone());
                 if (_events.Count > 50) _events.RemoveRange(0, _events.Count - 50);
@@ -78,6 +82,66 @@ public sealed partial class JiraHub
     }
 
     public string? Site { get { lock (_gate) return _last?["site"]?.GetValue<string>(); } }
+
+    // These lists have different refresh intervals. Membership belongs to each list, but a case has just one
+    // current situation: its newest Jira version, even when an older copy is still in today's/handled cache.
+    private static void NormalizeCases(JsonObject report, JsonObject? previousReport = null)
+    {
+        string[] lists = ["open", "today", "handled"];
+        var latest = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        static long Updated(JsonObject t) => DateTimeOffset.TryParse(t["updated"]?.ToString(), out var at) ? at.ToUnixTimeMilliseconds() : long.MinValue;
+        foreach (var name in lists)
+            foreach (var t in (report[name] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                var key = t["key"]?.ToString();
+                if (!ValidKey(key)) continue;
+                if (!latest.TryGetValue(key!, out var previous) || Updated(t) > Updated(previous)) latest[key!] = t;
+            }
+        // A later poll can contain only an old cached copy after the case leaves the live board.
+        foreach (var name in lists)
+            foreach (var t in (previousReport?[name] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                var key = t["key"]?.ToString();
+                if (key is not null && latest.TryGetValue(key, out var current) && Updated(t) > Updated(current)) latest[key] = t;
+            }
+        foreach (var name in lists)
+        {
+            if (report[name] is not JsonArray list) continue;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            report[name] = new JsonArray(list.OfType<JsonObject>()
+                .Select(t => t["key"]?.ToString()).Where(k => k is not null && latest.ContainsKey(k) && seen.Add(k))
+                .Select(k => (JsonNode)latest[k!].DeepClone()).ToArray());
+        }
+    }
+
+    private static bool Finished(JsonObject t) => t["cat"]?.ToString() == "done"
+        || Regex.IsMatch(t["status"]?.ToString() ?? "", "encerrad|closed|fechad|resolvid|conclu", RegexOptions.IgnoreCase);
+    private static bool Waiting(JsonObject t) => Regex.IsMatch(t["status"]?.ToString() ?? "", "aguardando (o )?cliente|waiting for (the )?customer", RegexOptions.IgnoreCase);
+
+    /// <summary>Build a group from the agent's current cases, never from arbitrary URLs supplied by the tablet.</summary>
+    public string[] TagGroupUrls(string? tag, string? scope = "all", string? project = null)
+    {
+        if (string.IsNullOrWhiteSpace(tag) || tag.Length > 120 || tag.Any(char.IsControl)) return [];
+        if (!string.IsNullOrEmpty(project) && project is not ("SUP" or "OP")) return [];
+        lock (_gate)
+        {
+            if (_last is null || _last["site"]?.ToString() is not { } site) return [];
+            IEnumerable<JsonObject> List(string name) => (_last[name] as JsonArray ?? []).OfType<JsonObject>();
+            var cases = scope switch
+            {
+                "all" => List("open").Where(t => !Finished(t)),
+                "wait" => List("open").Where(t => !Finished(t) && Waiting(t)),
+                "today" => List("today"),
+                "handled" => List("handled"),
+                "done" => List("open").Concat(List("handled")).Where(Finished),
+                _ => [],
+            };
+            return cases.Where(t => t["status"]?.ToString() == tag).Select(t => t["key"]?.ToString())
+                .Where(key => string.IsNullOrEmpty(project) || key?.StartsWith(project + "-", StringComparison.Ordinal) == true)
+                .Where(ValidKey).Distinct(StringComparer.Ordinal)
+                .Select(key => $"{site}/browse/{key}#federano-tag={Uri.EscapeDataString(tag)}").ToArray();
+        }
+    }
 
     /// <summary>The cases you worked on today (the Atualizados hoje tab), for the daily meeting.</summary>
     public string[] TodayKeys()

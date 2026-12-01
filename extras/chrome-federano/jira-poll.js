@@ -101,12 +101,26 @@ async function pollJira() {
       try {
         const i = await jget(site, `/rest/api/2/issue/${encodeURIComponent(key)}?fields=${JIRA_FIELDS},resolution`);
         const t = slim(i);
+        // A closed/reassigned case leaves open, but can still be in a five-minute cache. Keep its last read there.
+        for (const list of [today, handled]) {
+          const index = list.findIndex((cached) => cached.key === t.key);
+          if (index >= 0) list[index] = t;
+        }
         if (finished(t) || i.fields?.resolution) {
+          if (!handled.some((cached) => cached.key === t.key)) handled.unshift(t);
           events.push({ id: key + '|closed|' + t.updated, key, title: t.title, at: t.updated, kind: 'closed', who: 'team', text: `Encerrado · ${i.fields?.resolution?.name || t.status}` });
         }
       } catch (_) {}
     }
-    await chrome.storage.local.set({ jiraSeen: next });
+    // Refresh versions in cached memberships with the live board, preserving the query's membership and order.
+    const latest = new Map();
+    for (const t of [...open, ...today, ...handled]) {
+      const previous = latest.get(t.key);
+      if (!previous || (Date.parse(t.updated) || 0) > (Date.parse(previous.updated) || 0)) latest.set(t.key, t);
+    }
+    for (const list of [open, today, handled]) for (let i = 0; i < list.length; i++) list[i] = latest.get(list[i].key);
+    const cached = (await chrome.storage.local.get('jiraToday')).jiraToday;
+    await chrome.storage.local.set({ jiraSeen: next, jiraToday: { ...cached, list: today, handled } });
     report = { ok: true, site, me: me.displayName || '', open, today, handled, events };
   } catch (e) {
     report = { ok: false, site, error: e.status === 401 || e.status === 403 ? 'login' : 'erro' };
@@ -116,13 +130,13 @@ async function pollJira() {
   } catch (_) {}
 }
 
-// the daily meeting: cases opened by the agent with "#federano-daily" go into one "MEET DIARIA" group per window
+// Cases opened by the agent share a named group per window (daily meeting or the selected current situation).
 let grouping = Promise.resolve();
-function addToDaily(tab) {
+function addToGroup(tab, title) {
   grouping = grouping.then(async () => {
-    const [g] = await chrome.tabGroups.query({ windowId: tab.windowId, title: 'MEET DIARIA' });
+    const [g] = await chrome.tabGroups.query({ windowId: tab.windowId, title });
     const id = await chrome.tabs.group(g ? { groupId: g.id, tabIds: [tab.id] } : { tabIds: [tab.id], createProperties: { windowId: tab.windowId } });
-    if (!g) await chrome.tabGroups.update(id, { title: 'MEET DIARIA', color: 'red' });
+    if (!g) await chrome.tabGroups.update(id, { title, color: 'red' });
   }).catch(() => {});
 }
 
@@ -137,7 +151,16 @@ chrome.runtime.onMessage.addListener((msg) => {
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type !== 'federano-jira-site' || !JIRA_SITE_RX.test(msg.site || '')) return false;
   jiraSite().then((had) => { if (had !== msg.site) chrome.storage.local.set({ jiraSite: msg.site, jiraSeen: null }).then(pollJira); });
-  if (msg.daily && sender.tab) addToDaily(sender.tab);
+  if (sender.tab) {
+    try {
+      const url = new URL(sender.tab.url);
+      const tag = new URLSearchParams(url.hash.slice(1)).get('federano-tag');
+      if (url.origin === msg.site && /^\/browse\/[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/.test(url.pathname)) {
+        if (msg.daily && url.hash === '#federano-daily') addToGroup(sender.tab, 'MEET DIARIA');
+        else if (msg.group === tag && tag?.trim() && tag.length <= 120 && !/[\x00-\x1f\x7f]/.test(tag)) addToGroup(sender.tab, tag);
+      }
+    } catch (_) {}
+  }
   return false;
 });
 // the worker restarts often: create the alarm only once (re-creating it would reset the 5 minutes)

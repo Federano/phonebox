@@ -2222,3 +2222,14 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 .w-jira .jr-sync.bump i { animation: jr-ping 1s ease-out; }
 @keyframes jr-ping { 0% { box-shadow: 0 0 0 0 rgba(142, 224, 168, .8); } 100% { box-shadow: 0 0 0 1.2cqw rgba(142, 224, 168, 0); } }
 @media (prefers-reduced-motion: reduce) { .w-jira .jr-r.enter, .w-jira .jr-r.new::after, .w-jira .jr-r.new .jr-key::before, .w-jira .jr-tag2.pop, .w-jira .jr-stats b.bump, .w-jira .jr-sync.bump i { animation: none; } .w-jira .jr-pill { transition: none; } }
+
+/* Federano: barra aprovada para abrir grupos por tag. */
+
+.w-jira .jr-groupbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line,#333)}
+.w-jira .jr-groupbar[hidden],.w-jira .jr-group-toggle[hidden]{display:none!important}
+.w-jira .jr-groupbar .jr-group-detail{flex:1;min-width:180px;color:var(--text,#eee)}
+.w-jira .jr-groupbar .jr-group-detail span{display:block;opacity:.65;font-size:.8em;margin-top:4px}
+.w-jira .jr-groupbar button,.w-jira .jr-group-toggle{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;padding:9px 12px;min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.w-jira .jr-groupbar .jr-group-open{color:var(--accent,#ee3c54)}
+.w-jira .jr-groupbar button:disabled{opacity:.5}
+.w-jira .jr-group-toggle{margin:8px 0;align-self:flex-start}
