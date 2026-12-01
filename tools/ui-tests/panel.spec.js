@@ -514,10 +514,11 @@ test('clicking a RAM widget navigates to the Processes page sorted by RAM', asyn
   await expect(ramLabel).toBeVisible();
   await expect(ramLabel).toContainText('%');
   await ramLabel.locator('..').click();
-  const procHead = page.locator('.w .p-head');
-  await expect(procHead).toBeVisible();
-  await expect(procHead.locator('.seg button.on')).toHaveText('RAM');
-  await expect(procHead.locator('.p-sum')).toContainText('Total RAM');
+  // Federano: the Processos board sorts by memory and shows the memory in use
+  const proc = page.locator('.w.fproc');
+  await expect(proc).toBeVisible();
+  await expect(proc.locator('select')).toHaveValue('mem');
+  await expect(proc.locator('.fproc-summary')).toContainText('memória em uso');
 });
 
 test('the landing page embeds the panel', async ({ page }) => {

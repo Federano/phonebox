@@ -97,9 +97,9 @@ test('clock status line can hide quota providers', async ({ page }) => {
 
 test('quota selection preserves empty selections and explains missing data', async ({ page }) => {
   await layout(page, [widget('quotas', { providers: [] })]);
-  await expect(page.locator('.w-quotas')).toContainText('No quota providers enabled');
+  await expect(page.locator('.w-quotas')).toContainText('Nenhum serviço de IA selecionado');
   await layout(page, [widget('quotas', { providers: ['antigravity'] })]);
-  await expect(page.locator('.w-quotas')).toContainText('Quota data is unavailable');
+  await expect(page.locator('.w-quotas')).toContainText('Dados indisponíveis');
 });
 
 test('session sheet shows counters and keeps prompt content out of the panel', async ({ page }) => {
@@ -181,9 +181,9 @@ test('stack pause button, dots hold, heldDots reset, and vertical swipe over quo
   await expect(pauseBtn).toHaveAttribute('aria-pressed', 'false');
 
   // Holding on the card surface does NOT pause rotation; holding on .stack-dots DOES.
-  await page.locator('.stack-item.active .q-grid').dispatchEvent('pointerdown', { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 });
+  await page.locator('.stack-item.active .qb-grid').dispatchEvent('pointerdown', { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 });
   await page.waitForTimeout(550);
-  await page.locator('.stack-item.active .q-grid').dispatchEvent('pointerup', { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 });
+  await page.locator('.stack-item.active .qb-grid').dispatchEvent('pointerup', { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 });
   await expect(pauseBtn).toHaveAttribute('aria-pressed', 'false');
 
   await page.locator('.stack-dot').first().dispatchEvent('pointerdown', { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
@@ -197,7 +197,7 @@ test('stack pause button, dots hold, heldDots reset, and vertical swipe over quo
 
   // Vertical swipe inside a .q-grid quotas child switches stack cards.
   await expect(page.locator('.stack-item.active .w-quotas')).toHaveCount(1);
-  await page.locator('.stack-item.active .q-grid').evaluate((el) => {
+  await page.locator('.stack-item.active .qb-grid').evaluate((el) => {
     const mk = (type, x, y) => {
       const e = new Event(type, { bubbles: true, cancelable: true });
       const touch = { clientX: x, clientY: y };

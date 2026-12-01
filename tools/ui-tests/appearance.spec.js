@@ -245,10 +245,9 @@ test('compact 4-limit quota percentage text scales with widget fontScale',async(
     D.quotas = q;
     emit('quotas');
   }, sampleQuota);
-  await expect(page.locator('.q-rings-grid .q-pct')).toHaveCount(8);
-  const basePct = parseFloat(await css(page.locator('.w-quotas').nth(0).locator('.q-rings-grid .q-pct').first(),'fontSize'));
-  const scaledPct = parseFloat(await css(page.locator('.w-quotas').nth(1).locator('.q-rings-grid .q-pct').first(),'fontSize'));
-  expect(basePct).toBeCloseTo(22, 0);
-  expect(scaledPct).toBeCloseTo(33, 0);
+  await expect(page.locator('.w-quotas .qb-value')).not.toHaveCount(0);
+  const basePct = parseFloat(await css(page.locator('.w-quotas').nth(0).locator('.qb-value').first(),'fontSize'));
+  const scaledPct = parseFloat(await css(page.locator('.w-quotas').nth(1).locator('.qb-value').first(),'fontSize'));
+  expect(scaledPct / basePct).toBeCloseTo(1.5, 1);   // Federano: the Limites de IA board scales with fontScale
 });
 
