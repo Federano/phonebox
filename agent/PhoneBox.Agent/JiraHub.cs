@@ -71,7 +71,7 @@ public sealed partial class JiraHub
             var o = (JsonObject)_last.DeepClone();
             o.Remove("events");
             o["at"] = _at;
-            o["stale"] = _at == 0 || nowMs - _at > 2 * 60_000;   // several missed reads (one every 30 s): Chrome closed or logged out
+            o["stale"] = _at == 0 || nowMs - _at > 5 * 60_000;   // two missed reads (one every 2 min, more with Gmail): Chrome closed or logged out
             o["events"] = new JsonArray(_events.Select(e => (JsonNode)e.DeepClone()).ToArray());
             return o;
         }

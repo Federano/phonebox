@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Federano",
-  "version": "0.8.4",
-  "description": "Ajuda o Federano (no seu PC) a espelhar no tablet o vídeo que está tocando, abrir vídeos do YouTube no tablet e controlar o Google Meet pelo tablet e mostrar no tablet os seus chamados do Jira (só leitura).",
+  "version": "0.8.5",
+  "description": "Ajuda o Federano (no seu PC) a espelhar no tablet o vídeo que está tocando, abrir vídeos do YouTube no tablet e controlar o Google Meet pelo tablet e mostrar no tablet os seus chamados do Jira (só leitura, avisado na hora pelo número de e-mails não lidos do Gmail).",
   "permissions": [
     "tabCapture",
     "offscreen",
@@ -57,6 +57,16 @@
       ],
       "js": [
         "jira.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "gmail.js"
       ],
       "run_at": "document_idle",
       "all_frames": false

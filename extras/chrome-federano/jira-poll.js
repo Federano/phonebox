@@ -1,8 +1,8 @@
 // Federano extension, background: every 5 minutes reads your Jira cases (READ ONLY, with the login this Chrome already
 // has) and hands them to the Federano agent on this PC (127.0.0.1). Nothing is written to Jira, nothing goes elsewhere.
 // Loaded by background.js (importScripts).
-// every 30 s (Chrome's shortest alarm): an update shows on the tablet within about half a minute
-const JIRA_EVERY_MIN = 0.5;
+// a new e-mail in Gmail (gmail.js) reads Jira at once; besides that, a look every 2 minutes (light on the Jira server)
+const JIRA_EVERY_MIN = 2;
 const TODAY_EVERY_MS = 5 * 60000;   // the 'Atualizados hoje' list changes slowly: read it every 5 minutes
 const JIRA_FIELDS = 'summary,status,priority,updated,reporter';
 
@@ -106,6 +106,14 @@ function addToDaily(tab) {
   }).catch(() => {});
 }
 
+// Gmail got a new e-mail (Jira writes one for every change): read Jira now, at most once every 10 s
+let lastNow = 0;
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type !== 'federano-jira-now' || Date.now() - lastNow < 10000) return false;
+  lastNow = Date.now();
+  setTimeout(pollJira, 3000);   // Jira writes the e-mail right after the change: the change is there by now
+  return false;
+});
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type !== 'federano-jira-site' || !JIRA_SITE_RX.test(msg.site || '')) return false;
   jiraSite().then((had) => { if (had !== msg.site) chrome.storage.local.set({ jiraSite: msg.site, jiraSeen: null }).then(pollJira); });

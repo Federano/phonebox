@@ -163,11 +163,11 @@ W.jira = {
         b.querySelector('b').textContent = b.dataset.f === 'new' && nNew ? nNew : b.dataset.f === 'today' && today.length ? today.length : '';
       });
       daily.hidden = filter !== 'today' || !today.length;
-      sync.replaceChildren(h('i', data?.stale || data?.error ? 'off' : ''), data?.at ? `Jira · atualizado às ${hm(data.at)} · confere a cada 30 s` : 'Jira');
+      sync.replaceChildren(h('i', data?.stale || data?.error ? 'off' : ''), data?.at ? `Jira · atualizado às ${hm(data.at)} · na hora pelo Gmail` : 'Jira');
       note.textContent = !data ? 'Carregando…'
         : data.error === 'none' ? 'Aguardando a primeira leitura do Jira. Se demorar, abra um chamado no Chrome do trabalho com a extensão do Federano.'
         : data.error === 'login' ? 'O Jira pediu login: entre no Jira no Chrome do trabalho.'
-        : data.stale ? 'Sem notícias do Jira há mais de 2 minutos: o Chrome do trabalho está aberto?' : '';
+        : data.stale ? 'Sem notícias do Jira há mais de 5 minutos: o Chrome do trabalho está aberto?' : '';
       note.hidden = !note.textContent;
       const shown = filter === 'today' ? today : open.filter((t) => filter === 'all' || (filter === 'new' ? isNew(t) : waiting(t)));
       list.replaceChildren(...shown.map((t) => row(t, filter === 'today')));
