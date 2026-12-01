@@ -533,6 +533,21 @@
       store.set('pb-demo-meet', k === 'leave' ? null : c); return json({ ok: true });
     }
     if (path === '/api/meet/mirror' && method === 'POST') return json({ ok: false, error: 'Na demonstração não há Meet para mostrar.' });
+    // Federano "Chamados": made-up Jira cases; a test can add an update (pb-demo-jira-ev) and see the alert
+    if (path === '/api/jira') {
+      let t0 = store.get('pb-demo-jira-base', 0); if (!t0) { t0 = now(); store.set('pb-demo-jira-base', t0); }
+      const iso = (min) => new Date(t0 - min * 60000).toISOString();
+      const c = (key, title, client, status, cat, pri, min) => ({ key, title, client, status, cat, pri, updated: iso(min), reporter: 'c-' + key });
+      return json({ ok: true, site: 'https://demo.atlassian.net', me: 'Fernando', at: now() - 60000, stale: false,
+        open: [c('SUP-2481', 'Erro ao emitir nota fiscal no módulo de vendas', 'Mercado Bom Preço', 'Aguardando cliente', 'indeterminate', 'High', 4),
+          c('SUP-2475', 'Integração com o banco parou de baixar extratos', 'Transportes Andrade', 'Em andamento', 'indeterminate', 'Highest', 12),
+          c('SUP-2470', 'Usuário sem acesso ao relatório de comissões', 'Clínica Vida Plena', 'Aberto', 'new', 'Medium', 38)],
+        today: [c('SUP-2481', 'Erro ao emitir nota fiscal no módulo de vendas', 'Mercado Bom Preço', 'Aguardando cliente', 'indeterminate', 'High', 4),
+          c('SUP-2440', 'Boleto saindo com a data de vencimento errada', 'Auto Peças Rocha', 'Resolvido', 'done', 'Medium', 90)],
+        events: store.get('pb-demo-jira-ev', []) });
+    }
+    if (path === '/api/jira/open' && method === 'POST') return json({ ok: true });
+    if (path === '/api/jira/daily' && method === 'POST') return json({ ok: true, count: 2 });
     // Federano: the tablet's page editor (the agent checks more: PC-only widgets, option values)
     if (path === '/api/panel/editable') return json({ pcId: 'demo-pc', pcOnly: ['command', 'html', 'shortcuts', 'button', 'image', 'camera', 'stack', 'ha'], editable: { clock: ['status', 'weather', 'date'], analog: ['seconds', 'numbers', 'zone', 'label'], note: ['title', 'text'], weather: [], lyrics: [] } });
     if (path.startsWith('/api/panel/page/') && method === 'POST') {

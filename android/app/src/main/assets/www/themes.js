@@ -55,10 +55,11 @@ export function openThemes() {
 }
 
 // ---------------------------------------------------------------- Tema 01: the side rail (Modelo A)
-// A column of icons on the left edge: Início, Reuniões, Música, Temas and Ajustes (all pages). Only in Tema 01.
+// A column of icons on the left edge: Início, Reuniões, Chamados (when there is a Jira page), Música, Temas and Ajustes (all pages). Only in Tema 01.
 const ICO = {
   home: '<path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/>',
   meet: '<rect x="4" y="5.5" width="16" height="14" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  jira: '<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>',
   music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
   themes: '<path d="M12 4a8 8 0 1 0 0 16c1.2 0 1.6-.8 1.6-1.6 0-1.4-1.3-1.6-1.3-2.8 0-1 .8-1.6 1.8-1.6H16a4 4 0 0 0 4-4C20 6.6 16.4 4 12 4z"/><circle cx="8" cy="11" r="1"/><circle cx="11" cy="7.8" r="1"/><circle cx="15" cy="8.6" r="1"/>',
   more: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
@@ -67,6 +68,7 @@ const pageWith = (type) => pages.findIndex((p) => (p.widgets || []).some((w) => 
 const ITEMS = [
   ['home', 'Início', () => homeIndex(), () => gotoPageRef(pages[homeIndex()]?.id)],
   ['meet', 'Reuniões', () => pageWith('meetings'), () => gotoPageRef(pages[pageWith('meetings')]?.id)],
+  ['jira', 'Chamados', () => pageWith('jira'), () => gotoPageRef(pages[pageWith('jira')]?.id)],
   ['music', 'Música', () => pageWith('lyrics'), () => openNowPlaying()],
   ['themes', 'Temas', () => -1, () => openThemes()],
   ['more', 'Ajustes', () => -1, () => openOverview()],
@@ -91,6 +93,7 @@ const PAGE_ICO = {
   shortcuts: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', button: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', command: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   quotas: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   sessions: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-10 6"/>', github: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-10 6"/>',
+  jira: '<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>',
   federano: '<path d="M4 5h16v11H9l-5 4z"/>', forecast: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z"/>', weather: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z"/>',
   photos: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/>', camera: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
 };
@@ -138,7 +141,7 @@ function openPins() {
   document.getElementById('railPins')?.remove();
   document.body.append(box);
 }
-rail.append(...fixed.slice(0, 4), pinBox, addBtn, fixed[4]);
+rail.append(...fixed.slice(0, 5), pinBox, addBtn, fixed[5]);
 setTimeout(drawPins, 1500);   // the pages arrive from the PC a moment after start
 document.body.append(rail);
 // a small tab on the rail's edge hides it (the pages take the whole width) and brings it back; kept on this tablet
@@ -159,7 +162,7 @@ setInterval(() => {
   if (document.body.dataset.ftheme !== '01') return;
   ITEMS.forEach(([ico, , at], i) => {
     const b = fixed[i], n = at();
-    b.hidden = ico === 'meet' && n < 0;
+    b.hidden = (ico === 'meet' || ico === 'jira') && n < 0;
     b.classList.toggle('on', n >= 0 && n === curPage);
   });
   for (const b of pinBox.children) b.classList.toggle('on', pages[curPage]?.id === b.dataset.page);

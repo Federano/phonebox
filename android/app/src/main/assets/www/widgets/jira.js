@@ -1,0 +1,164 @@
+import { API, PANEL_HEADERS, buzz, curPage, gotoSkillPage, h, haptic, pages, toast } from '../main.js';
+import { W } from '../registry.js';
+
+// ---------------------------------------------------------------- Federano "Chamados" (Jira)
+// Your open Jira cases and the ones you worked on today, as the Chrome extension on the PC reads them every 5 minutes
+// (read only, with the work Chrome's own login). Every update (a comment from the client, the team or you, public or
+// internal, a status change, a new case) shows an alert with a sound over whatever screen is open. A tap opens the case
+// in the work Chrome on the PC; "Abrir todos" opens today's cases there in a "MEET DIARIA" tab group.
+// Data: GET /api/jira; buttons: POST /api/jira/open|daily.
+
+const post = (path) => fetch(`${API}${path}`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS }).then((r) => r.json()).catch(() => ({ ok: false, error: 'Sem conexão com o PC.' }));
+const jiraPage = () => pages.find((p) => (p.widgets || []).some((w) => w.type === 'jira'));
+const ls = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const ago = (t) => { const m = Math.round((Date.now() - Date.parse(t)) / 60000); return !(m >= 0) ? '' : m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
+const waiting = (t) => /aguard|cliente|waiting|customer/i.test(t.status || '');
+const stCls = (t) => t.cat === 'done' ? 'done' : waiting(t) ? 'wait' : t.cat === 'indeterminate' ? 'prog' : 'open';
+const hot = (p) => /cr[ií]tic|highest|alt|high|urgent/i.test(p || '');
+
+const KIND = {
+  client: { label: 'Cliente comentou', color: '#ffb547', notes: [880, 1318] },
+  team: { label: 'Equipe comentou', color: '#6fb6ff', notes: [660, 880] },
+  mine: { label: 'Seu comentário', color: '#8ee0a8', notes: [784, 784] },
+  private: { label: 'Nota interna', color: '#c59bff', notes: [523, 659] },
+  status: { label: 'Status mudou', color: '#6fb6ff', notes: [587, 784] },
+  new: { label: 'Novo chamado', color: '#ff2a4f', notes: [988, 1318] },
+  update: { label: 'Chamado atualizado', color: '#6fb6ff', notes: [587, 784] },
+};
+const kindOf = (e) => e.kind === 'comment' ? (KIND[e.who] ? e.who : 'team') : e.kind === 'private' ? 'private' : KIND[e.kind] ? e.kind : 'update';
+const ICO = {
+  client: '<path d="M4 20a8 8 0 0 1 16 0"/><circle cx="12" cy="8" r="4"/>',
+  team: '<circle cx="8" cy="9" r="3"/><circle cx="17" cy="9" r="3"/><path d="M2 20a6 6 0 0 1 12 0M12 20a6 6 0 0 1 10 0"/>',
+  private: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  mine: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  status: '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>',
+  new: '<path d="M12 5v14M5 12h14"/>',
+  update: '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>',
+};
+
+// ---- shared data: one poll for the page and the alerts
+let data = null;
+const subs = new Set();
+// a case has news until you open it: the update time you last saw, per case
+let read = ls('federano.jiraRead', {});
+const isNew = (t) => read[t.key] !== undefined && read[t.key] !== t.updated;
+const markRead = (t) => { read[t.key] = t.updated; lsSet('federano.jiraRead', read); subs.forEach((f) => f()); };
+async function load() {
+  if (!jiraPage()) return;
+  try {
+    const r = await fetch(`${API}/jira`, { cache: 'no-store', headers: PANEL_HEADERS });
+    if (!r.ok) return;
+    data = await r.json();
+  } catch (_) { return; }
+  // cases seen for the first time are not news; later updates are
+  for (const t of data.open || []) if (read[t.key] === undefined) read[t.key] = t.updated;
+  lsSet('federano.jiraRead', read);
+  subs.forEach((f) => f());
+  alertNew();
+}
+setInterval(load, 30000);
+setTimeout(load, 3000);
+
+const openCase = async (key) => {
+  haptic();
+  const t = (data?.open || []).find((x) => x.key === key); if (t) markRead(t);
+  const r = await post(`/jira/open?key=${encodeURIComponent(key)}`);
+  toast(r.ok ? `Abrindo ${key} no Chrome do trabalho…` : r.error || 'Não consegui abrir o chamado.', r.ok ? '' : 'err');
+};
+
+// ---- the sound: two short notes, a different pair for each kind of update
+let ac = null;
+function chime(kind) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    KIND[kind].notes.forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + i * 0.16;
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.3, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.5);
+      o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.55);
+    });
+  } catch (_) {}
+}
+
+// ---- the alert, over whatever screen is open (the screen under it keeps running)
+let alerted = new Set(ls('federano.jiraAlerted', null) || []), first = !ls('federano.jiraAlerted', null), box = null, timer = 0;
+function alertNew() {
+  const evs = (data?.events || []).filter((e) => e && e.id && !alerted.has(e.id));
+  evs.forEach((e) => alerted.add(e.id));
+  lsSet('federano.jiraAlerted', [...alerted].slice(-200));
+  if (first) { first = false; return; }                   // the first look after installing: only remember
+  if (!evs.length || document.body.classList.contains('night')) return;
+  show(evs[evs.length - 1], evs.length - 1);
+}
+function show(e, more) {
+  const kind = kindOf(e), k = KIND[kind];
+  const close = () => { clearInterval(timer); if (!box) return; const b = box; box = null; b.classList.add('out'); setTimeout(() => b.remove(), 320); };
+  box?.remove(); clearInterval(timer);
+  const ring = h('div', 'jr-ring'); ring.innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"/><circle class="fg" cx="22" cy="22" r="18" stroke-dasharray="113.1"/></svg><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICO[kind]}</svg></i>`;
+  const tag = h('span', 'jr-tag' + (kind === 'private' ? ' priv' : ''), kind === 'private' ? 'Privado' : e.kind === 'comment' ? 'Público' : 'Jira');
+  const go = h('button', 'jr-btn go', 'Abrir no navegador'), see = h('button', 'jr-btn', 'Ver chamados'), later = h('button', 'jr-btn', 'Depois');
+  go.onclick = () => { close(); openCase(e.key); };
+  see.onclick = () => { haptic(); close(); const p = jiraPage(); if (p) gotoSkillPage(p.id); };
+  later.onclick = () => { haptic(); close(); };
+  box = h('div', 'jr-alert', ring, h('div', 'jr-body',
+    h('div', 'jr-who', k.label + (e.by ? ` · ${e.by}` : ''), tag),
+    h('div', 'jr-title', `${e.key} · ${e.title || ''}`),
+    h('div', 'jr-text', e.text || ''),
+    h('div', 'jr-row', go, see, later)), more > 0 ? h('span', 'jr-more', `+${more} novidades`) : '');
+  box.style.setProperty('--who', k.color);
+  box.setAttribute('role', 'status');
+  document.body.append(box);
+  requestAnimationFrame(() => requestAnimationFrame(() => box?.classList.add('in')));
+  chime(kind); buzz('0,120,80,120');
+  const fg = ring.querySelector('.fg'), start = Date.now();
+  timer = setInterval(() => { const p = Math.min(1, (Date.now() - start) / 10000); fg.style.strokeDashoffset = String(113.1 * p); if (p >= 1) close(); }, 100);
+}
+
+W.jira = {
+  bare: true, needs: [],
+  create(box) {
+    box.classList.add('w-jira');
+    let filter = 'all';
+    const stats = h('div', 'jr-stats'), sync = h('div', 'jr-sync');
+    const daily = h('button', 'jr-daily', 'Abrir todos no navegador · grupo MEET DIARIA');
+    daily.onclick = async () => { haptic(); const r = await post('/jira/daily'); toast(r.ok ? `Abrindo ${r.count} chamados no grupo MEET DIARIA…` : r.error || 'Não consegui abrir.', r.ok ? '' : 'err'); };
+    const fb = (f, label) => { const b = h('button', 'jr-f', label, h('b')); b.dataset.f = f; b.onclick = () => { haptic(); filter = f; draw(); }; return b; };
+    const filters = h('div', 'jr-filters', fb('all', 'Todos'), fb('new', 'Com novidade'), fb('wait', 'Aguardando cliente'), fb('today', 'Atualizados hoje'), daily);
+    const list = h('div', 'jr-list'), note = h('div', 'jr-note');
+    box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'Chamados'), stats), sync), filters, note, list);
+    const row = (t, today) => {
+      const r = h('button', 'jr-r' + (!today && isNew(t) ? ' new' : ''));
+      const sub = today ? `${esc(t.client)} · ${t.cat === 'done' ? 'encerrado' : 'atualizado'} às ${hm(t.updated)}` : `${esc(t.client)} · atualizado ${ago(t.updated)}`;
+      r.innerHTML = `<div class="jr-key">${esc(t.key)}</div><div class="jr-ttl"><b>${esc(t.title)}</b><span>${sub}</span></div><div class="jr-st ${stCls(t)}">${esc(t.status)}</div><div class="jr-pri">Prioridade<b class="${hot(t.pri) ? 'hi' : ''}">${esc(t.pri || '—')}</b></div>`;
+      r.onclick = () => openCase(t.key);
+      return r;
+    };
+    function draw() {
+      if (!box.isConnected && box.dataset.drawn) { subs.delete(draw); return; }
+      box.dataset.drawn = '1';
+      const open = data?.open || [], today = data?.today || [];
+      const nNew = open.filter(isNew).length, nWait = open.filter(waiting).length;
+      stats.innerHTML = `<div><b>${open.length}</b><span>Em aberto</span></div><div class="wt"><b>${nWait}</b><span>Aguardando cliente</span></div><div class="hot"><b>${nNew}</b><span>Com novidade</span></div>`;
+      filters.querySelectorAll('.jr-f').forEach((b) => {
+        b.classList.toggle('on', b.dataset.f === filter);
+        b.querySelector('b').textContent = b.dataset.f === 'new' && nNew ? nNew : b.dataset.f === 'today' && today.length ? today.length : '';
+      });
+      daily.hidden = filter !== 'today' || !today.length;
+      sync.replaceChildren(h('i', data?.stale || data?.error ? 'off' : ''), data?.at ? `Jira · atualizado às ${hm(data.at)} · próxima às ${hm(data.at + 300000)}` : 'Jira');
+      note.textContent = !data ? 'Carregando…'
+        : data.error === 'none' ? 'Abra o Jira uma vez no Chrome do trabalho (com a extensão do Federano 0.8) para o Federano reconhecer o endereço.'
+        : data.error === 'login' ? 'O Jira pediu login: entre no Jira no Chrome do trabalho.'
+        : data.stale ? 'Sem notícias do Jira há mais de 10 minutos: o Chrome do trabalho está aberto?' : '';
+      note.hidden = !note.textContent;
+      const shown = filter === 'today' ? today : open.filter((t) => filter === 'all' || (filter === 'new' ? isNew(t) : waiting(t)));
+      list.replaceChildren(...shown.map((t) => row(t, filter === 'today')));
+      if (data && !data.error && !shown.length) list.append(h('div', 'jr-empty', filter === 'today' ? 'Nenhum chamado atualizado hoje.' : 'Nada aqui.'));
+    }
+    subs.add(draw); draw(); load();
+    return { update() {} };
+  },
+};

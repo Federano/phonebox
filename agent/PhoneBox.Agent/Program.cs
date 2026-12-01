@@ -76,6 +76,7 @@ builder.Services.AddSingleton<SkillEngine>();
 builder.Services.AddSingleton<LyricsService>();
 builder.Services.AddSingleton<YouTubeTracker>();
 builder.Services.AddSingleton<MeetHub>();
+builder.Services.AddSingleton<JiraHub>();
 builder.Services.AddSingleton<GoogleCalendar>();
 builder.Services.AddSingleton<MirrorCapture>();
 builder.Services.AddSingleton<MirrorOffers>();
@@ -237,7 +238,7 @@ app.Use(async (ctx, next) =>
             && app.Services.GetRequiredService<SpotifyControl>().HasPendingState(ctx.Request.Query["state"]);
         // Federano: the Chrome extension (extras/chrome-federano) reports the YouTube video open on the PC; only
         // that one endpoint takes a chrome-extension:// origin, and it only stores a video id and a time.
-        var extensionReport = ctx.Request.Method == "POST" && (ctx.Request.Path == "/api/browser/youtube" || ctx.Request.Path == "/api/mirror/push" || ctx.Request.Path == "/api/mirror/start" || ctx.Request.Path == "/api/meet/state")
+        var extensionReport = ctx.Request.Method == "POST" && (ctx.Request.Path == "/api/browser/youtube" || ctx.Request.Path == "/api/mirror/push" || ctx.Request.Path == "/api/mirror/start" || ctx.Request.Path == "/api/meet/state" || ctx.Request.Path == "/api/jira/report")
             && origin.StartsWith("chrome-extension://", StringComparison.Ordinal) && (host == "127.0.0.1" || host == "localhost");
         if (extensionReport) { await next(); return; }
         if ((host != "127.0.0.1" && host != "localhost") || (origin != "" && !SameOrigins.Contains(origin))
@@ -612,6 +613,30 @@ app.MapPost("/api/meet/open", (string? url, string? account, ConfigStore cfg, IL
     catch (Exception ex) { log.LogWarning("meet: could not open {Url}: {Msg}", url, ex.Message); return Results.Json(new { ok = false, error = "Não consegui abrir o navegador do PC." }); }
     log.LogInformation("meet: opened a room from the tablet");
     return Results.Json(new { ok = true });
+});
+// Federano: Jira cases (the extension reads them every 5 min, read only; the tablet shows them; a tap opens one on the PC)
+app.MapPost("/api/jira/report", async (HttpRequest req, JiraHub jira) =>
+{
+    if (req.ContentLength is > 1_000_000) return Results.BadRequest();
+    try { if (await System.Text.Json.Nodes.JsonNode.ParseAsync(req.Body) is System.Text.Json.Nodes.JsonObject o) jira.Report(o, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); }
+    catch (System.Text.Json.JsonException) { return Results.BadRequest(); }
+    return Results.Json(new { ok = true });
+});
+app.MapGet("/api/jira", (JiraHub jira) => Results.Content(jira.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).ToJsonString(), "application/json"));
+app.MapPost("/api/jira/open", (string? key, JiraHub jira, ConfigStore cfg, ILogger<Program> log) =>
+{
+    if (!JiraHub.ValidKey(key) || jira.Site is not { } site) return Results.Json(new { ok = false, error = "Chamado inválido." });
+    try { WorkBrowser.Open($"{site}/browse/{key}", cfg.Get().Federano.WorkChromeProfile); }
+    catch (Exception ex) { log.LogWarning("jira: could not open {Key}: {Msg}", key, ex.Message); return Results.Json(new { ok = false, error = "Não consegui abrir o navegador do PC." }); }
+    return Results.Json(new { ok = true });
+});
+app.MapPost("/api/jira/daily", (JiraHub jira, ConfigStore cfg, ILogger<Program> log) =>
+{
+    var keys = jira.TodayKeys();
+    if (keys.Length == 0 || jira.Site is not { } site) return Results.Json(new { ok = false, error = "Nenhum chamado atualizado hoje." });
+    try { foreach (var k in keys) WorkBrowser.Open($"{site}/browse/{k}#federano-daily", cfg.Get().Federano.WorkChromeProfile); }
+    catch (Exception ex) { log.LogWarning("jira: could not open the daily cases: {Msg}", ex.Message); return Results.Json(new { ok = false, error = "Não consegui abrir o navegador do PC." }); }
+    return Results.Json(new { ok = true, count = keys.Length });
 });
 // show the Meet tab on the tablet (the same mirroring as videos: the extension sends the tab's main video)
 app.MapPost("/api/meet/mirror", (MeetHub meet, MirrorCapture mirror) =>

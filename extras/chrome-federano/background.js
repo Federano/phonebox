@@ -7,6 +7,7 @@
 //  2. Page capture (fallback): the page draws its own video. Fine while the tab is in front; Chrome slows a hidden tab
 //     down to about one frame a second.
 const AGENT = 'http://127.0.0.1:8775/api';
+importScripts('jira-poll.js');   // Federano: your Jira cases, read only (see that file)
 
 const rects = new Map();      // tab id -> video rectangle as fractions of the page
 
