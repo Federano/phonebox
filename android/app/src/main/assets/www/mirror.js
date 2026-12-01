@@ -41,7 +41,7 @@ function hookSpeech() {
 let overlay = null;
 
 export function openMirror(title) {
-  if (overlay) { overlay.restore(); return; }
+  if (overlay) { overlay.restore(); overlay.title?.(title); return; }
   const img = document.createElement('img');
   img.className = 'mirror-img';
   img.alt = '';
@@ -141,7 +141,7 @@ export function openMirror(title) {
     el.classList.remove('chrome');
     showChrome();
     // the PC may have paused the mirror while the tablet was elsewhere: start it again (same tab, nothing asked)
-    fetch(`${API}/mirror/start`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS }).catch(() => {});
+    fetch(`${API}/mirror/start?resume=true`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS }).catch(() => {});
   }
   window.federanoRestoreMirror = () => { if (overlay) overlay.restore(); };
 
@@ -421,7 +421,7 @@ export function openMirror(title) {
   close.onclick = () => { haptic(); stop(); };
   mini.onclick = () => { haptic(); minimize(); };
   music.onclick = () => { haptic(); stop(); openNowPlaying(); };
-  overlay = { stop, restore, minimize };
+  overlay = { stop, restore, minimize, title: (t) => { if (t) label.textContent = t; } };
   // the app shows the bubble over other apps while a mirror is open (Android permission "Exibir sobre outros apps")
   if (bridge && bridge.setMirrorBubble) bridge.setMirrorBubble(true);
   pull(true);

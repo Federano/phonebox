@@ -951,8 +951,8 @@ app.MapPost("/api/browser/playlist/play", (string? v, YouTubeTracker yt) =>
 });
 
 // Federano mirroring: the tablet starts it, then pulls JPEG frames (long poll: waits for a frame newer than "after").
-app.MapPost("/api/mirror/start", (int? tab, MirrorCapture mirror) =>
-    mirror.Start(tab) is { } error ? Results.Json(new { ok = false, error }) : Results.Json(new { ok = true, title = mirror.Title }));
+app.MapPost("/api/mirror/start", (int? tab, bool? resume, MirrorCapture mirror) =>
+    mirror.Start(tab, resume == true) is { } error ? Results.Json(new { ok = false, error }) : Results.Json(new { ok = true, title = mirror.Title }));
 // Federano extension: a JPEG frame of the locked tab's video (body, at most 3 MB).
 app.MapPost("/api/mirror/push", async (int? tab, long? ts, bool? probe, HttpRequest req, MirrorCapture mirror, YouTubeTracker yt, CancellationToken ct) =>
 {

@@ -30,6 +30,7 @@ public sealed class MirrorCapture(ILogger<MirrorCapture> log, MediaMonitor media
     private string _title = "";
     private bool _browserWindow;
     private int? _browserTab;      // browser mode: the tab whose video the extension sends
+    private int? _lastTab;         // Federano: the last tab shown, for a resume (a Meet must not turn into the playing video)
     private long _lastAsk;
     private int _encoding;
     private byte[]? _jpeg;
@@ -76,8 +77,10 @@ public sealed class MirrorCapture(ILogger<MirrorCapture> log, MediaMonitor media
     /// itself, locked to that tab: other tabs or windows in front on the PC do not change it. Otherwise the media app's
     /// own window is captured (never whatever window is in front). Returns an error or null.
     /// </summary>
-    public string? Start(int? requestedTab = null)
+    public string? Start(int? requestedTab = null, bool resume = false)
     {
+        // Federano: the tablet coming back to a minimized mirror keeps the tab it showed (the Meet), not the playing video
+        if (requestedTab is null && resume) lock (_gate) requestedTab = _browserTab ?? _lastTab;
         if ((requestedTab ?? browser.PlayingTab()) is { } tab)
         {
             lock (_gate)
@@ -85,7 +88,7 @@ public sealed class MirrorCapture(ILogger<MirrorCapture> log, MediaMonitor media
                 _lastAsk = Stopwatch.GetTimestamp();
                 if (_browserTab == tab) return null;
                 StopLocked();
-                _browserTab = tab;
+                _browserTab = tab; _lastTab = tab;
                 media.PreferBrowser = true;
                 _title = media.Snapshot()?.Title ?? "";
                 _idleTimer ??= new System.Threading.Timer(_ => StopWhenIdle(), null, 1000, 1000);

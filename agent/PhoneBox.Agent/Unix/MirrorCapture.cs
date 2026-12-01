@@ -7,7 +7,7 @@ public sealed class MirrorCapture(ILogger<MirrorCapture> log, MediaMonitor media
     public string Title => "";
     public static bool Supported => false;
     public bool TakeOpenRequest() => false;
-    public string? Start(int? requestedTab = null) { _ = (log, media, browser); return "Espelhamento só funciona no Windows por enquanto."; }
+    public string? Start(int? requestedTab = null, bool resume = false) { _ = (log, media, browser); return "Espelhamento só funciona no Windows por enquanto."; }
     public void Stop() { }
     public bool WantsTab(int tab) => false;
     public bool Eco { get; set; }
