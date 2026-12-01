@@ -16,6 +16,19 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const hm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const ago = (t) => { const m = Math.round((Date.now() - Date.parse(t)) / 60000); return !(m >= 0) ? '' : m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
 const waiting = (t) => /aguardando (o )?cliente|waiting for (the )?customer/i.test(t.status || '');
+// each status has its own colour: a fixed start from its name, moved on when another status of the list already has it
+const TAG_COLORS = ['#ffb547', '#6fb6ff', '#8ee0a8', '#c59bff', '#ff7a90', '#5fd4d4', '#f2e05a', '#ff9a5c', '#9fa8ff', '#e98bd8', '#b5d86a', '#d4b08c'];
+function tagColors(statuses) {
+  const used = new Set(), out = {};
+  // "aguardando cliente" keeps the yellow of its counter
+  const wait = (st) => waiting({ status: st });
+  for (const st of [...new Set(statuses)].sort((a, b) => wait(b) - wait(a) || a.localeCompare(b))) {
+    let i = wait(st) ? 0 : [...st.toLowerCase()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % TAG_COLORS.length;
+    for (let k = 0; k < TAG_COLORS.length && used.has(i); k++) i = (i + 1) % TAG_COLORS.length;
+    used.add(i); out[st] = TAG_COLORS[i];
+  }
+  return out;
+}
 const stCls = (t) => t.cat === 'done' ? 'done' : waiting(t) ? 'wait' : t.cat === 'indeterminate' ? 'prog' : 'open';
 const hot = (p) => /cr[ií]tic|highest|alt|high|urgent/i.test(p || '');
 
@@ -124,16 +137,17 @@ W.jira = {
     box.classList.add('w-jira');
     let filter = 'all';
     const stats = h('div', 'jr-stats'), sync = h('div', 'jr-sync');
-    const daily = h('button', 'jr-daily', 'Abrir todos no navegador · grupo MEET DIARIA');
+    const daily = h('button', 'jr-daily', 'MEET DIARIA');
     daily.onclick = async () => { haptic(); const r = await post('/jira/daily'); toast(r.ok ? `Abrindo ${r.count} chamados no grupo MEET DIARIA…` : r.error || 'Não consegui abrir.', r.ok ? '' : 'err'); };
     const fb = (f, label) => { const b = h('button', 'jr-f', label, h('b')); b.dataset.f = f; b.onclick = () => { haptic(); filter = f; draw(); }; return b; };
     const filters = h('div', 'jr-filters', fb('all', 'Todos'), fb('new', 'Com novidade'), fb('wait', 'Aguardando cliente'), fb('today', 'Atualizados hoje'), daily);
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
     box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'Chamados'), stats), sync), filters, note, list);
+    let colors = {};
     const row = (t, today) => {
       const r = h('button', 'jr-r' + (!today && isNew(t) ? ' new' : ''));
       const sub = today ? `${esc(t.client)} · ${t.cat === 'done' ? 'encerrado' : 'atualizado'} às ${hm(t.updated)}` : `${esc(t.client)} · atualizado ${ago(t.updated)}`;
-      r.innerHTML = `<div class="jr-key">${esc(t.key)}</div><div class="jr-ttl"><b>${esc(t.title)}</b><span>${sub}</span></div><div class="jr-st ${stCls(t)}">${esc(t.status)}</div><div class="jr-pri">Prioridade<b class="${hot(t.pri) ? 'hi' : ''}">${esc(t.pri || '—')}</b></div>`;
+      r.innerHTML = `<div class="jr-key">${esc(t.key)}</div><div class="jr-ttl"><b>${esc(t.title)}</b><span>${sub}</span></div><div class="jr-st ${stCls(t)}" style="color:${colors[t.status] || ''}">${esc(t.status)}</div><div class="jr-pri">Prioridade<b class="${hot(t.pri) ? 'hi' : ''}">${esc(t.pri || '—')}</b></div>`;
       r.onclick = () => openCase(t.key);
       return r;
     };
@@ -141,6 +155,7 @@ W.jira = {
       if (!box.isConnected && box.dataset.drawn) { subs.delete(draw); return; }
       box.dataset.drawn = '1';
       const open = data?.open || [], today = data?.today || [];
+      colors = tagColors([...open, ...today].map((t) => t.status || ''));
       const nNew = open.filter(isNew).length, nWait = open.filter(waiting).length;
       stats.innerHTML = `<div><b>${open.length}</b><span>Em aberto</span></div><div class="wt"><b>${nWait}</b><span>Aguardando cliente</span></div><div class="hot"><b>${nNew}</b><span>Com novidade</span></div>`;
       filters.querySelectorAll('.jr-f').forEach((b) => {

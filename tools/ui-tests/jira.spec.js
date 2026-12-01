@@ -32,12 +32,16 @@ test('lists the cases, filters them, opens one and alerts an update on any page'
   await expect(w.locator('.jr-r')).toHaveCount(3);
   await expect(w.locator('.jr-stats b').first()).toHaveText('3');
   await expect(w.locator('.jr-stats .wt b')).toHaveText('1');
+  // every status tag has its own colour, and the daily button just says MEET DIARIA
+  const tagColors = await w.locator('.jr-st').evaluateAll((els) => els.map((e) => getComputedStyle(e).color));
+  expect(new Set(tagColors).size).toBe(3);
   await w.locator('.jr-f[data-f="wait"]').click();
   await expect(w.locator('.jr-r')).toHaveCount(1);
   await w.locator('.jr-f[data-f="today"]').click();
   await expect(w.locator('.jr-r')).toHaveCount(2);
   await expect(w.locator('.jr-st.done')).toHaveCount(1);
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/jira-today.png' });
+  await expect(w.locator('.jr-daily')).toHaveText('MEET DIARIA');
   await w.locator('.jr-daily').click();
   await expect(page.locator('#toast')).toContainText('MEET DIARIA');
   await w.locator('.jr-f[data-f="all"]').click();
