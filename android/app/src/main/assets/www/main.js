@@ -21,6 +21,7 @@ import './widgets/lyrics.js';
 import './widgets/meetings.js';
 import './widgets/fhome.js';
 import './widgets/jira.js';
+import './widgets/fsystem.js';
 import './widgets/process-board.js';   // Processos and Limites de IA: replace the original widgets
 import './widgets/quotas-board.js';
 import './mirror.js';
