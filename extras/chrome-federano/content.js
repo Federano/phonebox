@@ -9,6 +9,38 @@
   // Federano economy mode (switched on the tablet): fewer and smaller frames, less work for the PC
   let eco = false, lastSentAt = 0;   // the page encodes on its own (busy) thread: a smaller picture keeps up
   const onYouTube = /(^|\.)youtube\.com$/.test(location.hostname);
+  // Federano: on a Meet call the tablet shows everyone, as the grid is on the PC (all the call's videos), not one video
+  const onMeet = location.hostname === 'meet.google.com';
+  function meetTiles() {
+    const tiles = [];
+    for (const v of document.querySelectorAll('video')) {
+      if (v.readyState < 2 || !v.videoWidth) continue;
+      const r = v.getBoundingClientRect();
+      const x = Math.max(0, r.left), y = Math.max(0, r.top), w = Math.min(innerWidth, r.right) - x, h = Math.min(innerHeight, r.bottom) - y;
+      if (w * h >= 2000) tiles.push({ v, r, x, y, w, h });
+    }
+    if (!tiles.length) return null;
+    const x0 = Math.min(...tiles.map((t) => t.x)), y0 = Math.min(...tiles.map((t) => t.y));
+    const x1 = Math.max(...tiles.map((t) => t.x + t.w)), y1 = Math.max(...tiles.map((t) => t.y + t.h));
+    return { tiles, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  let grid = null, gridCtx = null;
+  // the call's videos drawn where they are on the page (each filling its tile, like Meet does)
+  function meetFrame() {
+    const m = meetTiles();
+    if (!m) return null;
+    const W = Math.round(m.w), H = Math.round(m.h);
+    if (!grid || grid.width !== W || grid.height !== H) { grid = new OffscreenCanvas(W, H); gridCtx = grid.getContext('2d', { alpha: false }); }
+    gridCtx.fillStyle = '#000'; gridCtx.fillRect(0, 0, W, H);
+    for (const t of m.tiles) {
+      const vw = t.v.videoWidth, vh = t.v.videoHeight, ar = t.r.width / t.r.height;
+      let sw = vw, sh = vh;
+      if (vw / vh > ar) sw = vh * ar; else sh = vw / ar;   // cover: crop the picture to the tile's shape
+      const sx = (vw - sw) / 2 + (t.x - t.r.left) / t.r.width * sw, sy = (vh - sh) / 2 + (t.y - t.r.top) / t.r.height * sh;
+      gridCtx.drawImage(t.v, sx, sy, sw * t.w / t.r.width, sh * t.h / t.r.height, t.x - m.x, t.y - m.y, t.w, t.h);
+    }
+    return grid;
+  }
   const youTubeId = () => {
     const u = new URL(location.href);
     if (u.pathname === '/watch') return u.searchParams.get('v');
@@ -83,6 +115,7 @@
 
   // where the video is in the page, as fractions (the tab capture crops its frames to it)
   function videoRect(v) {
+    if (onMeet) { const m = meetTiles(); return m && innerWidth && innerHeight ? { fx: m.x / innerWidth, fy: m.y / innerHeight, fw: m.w / innerWidth, fh: m.h / innerHeight, ar: m.w / m.h } : null; }
     if (document.fullscreenElement) return { fx: 0, fy: 0, fw: 1, fh: 1, ar: innerWidth / innerHeight };
     const r = v.getBoundingClientRect();
     if (!innerWidth || !innerHeight) return null;
@@ -127,6 +160,7 @@
   // The video's own decoded frames (captureStream + MediaStreamTrackProcessor) drive the capture. Unlike timers, they
   // are not slowed to once a second when the tab is in the background or the window is covered.
   function startFramePipe() {
+    if (onMeet) return false;   // the Meet grid is drawn from all its videos, a frame at a time
     const v = mainVideo();
     if (!v || typeof MediaStreamTrackProcessor !== 'function' || typeof v.captureStream !== 'function') return false;
     let track;
@@ -191,6 +225,13 @@
 
   async function sendFrame() {
     if (busy || !port) return;
+    if (onMeet) {
+      const g = meetFrame();
+      if (!g) return;
+      busy = true;
+      try { await encodeAndSend(g, g.width, g.height, Date.now()); } catch (_) { busy = false; }
+      return;
+    }
     const v = mainVideo();
     if (!v || !v.videoWidth) return;
     busy = true;
