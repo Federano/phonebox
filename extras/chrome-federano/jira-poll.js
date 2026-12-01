@@ -1,7 +1,9 @@
 // Federano extension, background: every 5 minutes reads your Jira cases (READ ONLY, with the login this Chrome already
 // has) and hands them to the Federano agent on this PC (127.0.0.1). Nothing is written to Jira, nothing goes elsewhere.
 // Loaded by background.js (importScripts).
-const JIRA_EVERY_MIN = 5;
+// every 30 s (Chrome's shortest alarm): an update shows on the tablet within about half a minute
+const JIRA_EVERY_MIN = 0.5;
+const TODAY_EVERY_MS = 5 * 60000;   // the 'Atualizados hoje' list changes slowly: read it every 5 minutes
 const JIRA_FIELDS = 'summary,status,priority,updated,reporter';
 
 const jiraSite = async () => (await chrome.storage.local.get('jiraSite')).jiraSite || null;
@@ -31,6 +33,7 @@ async function jget(site, path) {
 }
 async function search(site, jql) {
   const q = `jql=${encodeURIComponent(jql)}&fields=${JIRA_FIELDS}&maxResults=50`;
+  if (!site.endsWith('.atlassian.net')) return (await jget(site, `/rest/api/2/search?${q}`)).issues || [];   // a server: v2 only
   try { return (await jget(site, `/rest/api/3/search/jql?${q}`)).issues || []; }
   catch (_) { return (await jget(site, `/rest/api/2/search?${q}`)).issues || []; }   // servers (and the relay) only have v2
 }
@@ -46,12 +49,17 @@ async function pollJira() {
   if (!site) return;
   let report;
   try {
-    const me = await jget(site, '/rest/api/2/myself');
+    let { jiraMe: me } = await chrome.storage.local.get('jiraMe');
+    if (!me || me.site !== site) { me = { site, ...(await jget(site, '/rest/api/2/myself')) }; await chrome.storage.local.set({ jiraMe: me }); }
     // the same cases as Fernando's board: OP and SUP, not resolved, his, newest first
     const open = (await search(site, 'project in (OP, SUP) AND resolutiondate is EMPTY AND assignee = currentUser() ORDER BY created DESC, updated ASC')).map(slim);
-    let today = [];
-    try { today = (await search(site, `issuekey in updatedBy(currentUser(), "${day()}") ORDER BY updated DESC`)).map(slim); }
-    catch (_) { today = (await search(site, 'assignee = currentUser() AND updated >= startOfDay() ORDER BY updated DESC')).map(slim); }
+    let { jiraToday } = await chrome.storage.local.get('jiraToday');
+    let today = jiraToday?.list || [];
+    if (!jiraToday || jiraToday.site !== site || jiraToday.day !== day() || Date.now() - jiraToday.at > TODAY_EVERY_MS) {
+      try { today = (await search(site, `issuekey in updatedBy(currentUser(), "${day()}") ORDER BY updated DESC`)).map(slim); }
+      catch (_) { today = (await search(site, 'assignee = currentUser() AND updated >= startOfDay() ORDER BY updated DESC')).map(slim); }
+      await chrome.storage.local.set({ jiraToday: { site, day: day(), at: Date.now(), list: today } });
+    }
     // what changed since the last look: one event per case (its newest comment, or a status change)
     const { jiraSeen } = await chrome.storage.local.get('jiraSeen');
     const seen = jiraSeen || null, next = {}, events = [];
@@ -105,5 +113,5 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   return false;
 });
 // the worker restarts often: create the alarm only once (re-creating it would reset the 5 minutes)
-chrome.alarms.get('federano-jira').then((a) => a || chrome.alarms.create('federano-jira', { periodInMinutes: JIRA_EVERY_MIN, delayInMinutes: 0.1 }));
+chrome.alarms.get('federano-jira').then((a) => a?.periodInMinutes === JIRA_EVERY_MIN || chrome.alarms.create('federano-jira', { periodInMinutes: JIRA_EVERY_MIN, delayInMinutes: 0.1 }));
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'federano-jira') pollJira(); });
