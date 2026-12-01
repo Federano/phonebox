@@ -171,7 +171,7 @@ W.jira = {
     const filters = h('div', 'jr-filters', fb('all', 'TODOS'), fb('wait', 'AGUARDANDO CLIENTE'), fb('today', 'MEET DO DIA'), fb('done', 'FINALIZADOS'), fb('handled', 'TRATADOS'), search, daily);
     const tags = h('div', 'jr-tags');
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
-    box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'Chamados'), stats), sync), filters, tags, note, list);
+    box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'JIRA'), stats), sync), filters, tags, note, list);
     let colors = {};
     const mark = (s, needle) => { const e = esc(s); if (!needle) return e; const i = String(s).toLowerCase().indexOf(needle); return i < 0 ? e : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + needle.length)) + '</mark>' + esc(s.slice(i + needle.length)); };
     const row = (t, past, needle) => {

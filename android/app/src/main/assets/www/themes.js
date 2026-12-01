@@ -68,7 +68,7 @@ const pageWith = (type) => pages.findIndex((p) => (p.widgets || []).some((w) => 
 const ITEMS = [
   ['home', 'Início', () => homeIndex(), () => gotoPageRef(pages[homeIndex()]?.id)],
   ['meet', 'Reuniões', () => pageWith('meetings'), () => gotoPageRef(pages[pageWith('meetings')]?.id)],
-  ['jira', 'Chamados', () => pageWith('jira'), () => gotoPageRef(pages[pageWith('jira')]?.id)],
+  ['jira', 'JIRA', () => pageWith('jira'), () => gotoPageRef(pages[pageWith('jira')]?.id)],
   ['music', 'Música', () => pageWith('lyrics'), () => openNowPlaying()],
   ['themes', 'Temas', () => -1, () => openThemes()],
   ['more', 'Ajustes', () => -1, () => openOverview()],
