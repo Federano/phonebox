@@ -42,6 +42,8 @@ const slim = (i) => ({
   cat: i.fields?.status?.statusCategory?.key || '', pri: i.fields?.priority?.name || '',
   updated: i.fields?.updated || '', reporter: who(i.fields?.reporter), client: i.fields?.reporter?.displayName || '',
 });
+// finished: ENCERRADO (SUP), CLOSED (OP), or Jira's own done category
+const finished = (t) => t.cat === 'done' || /encerrad|closed|fechad|resolvid|conclu/i.test(t.status || '');
 const day = () => { const d = new Date(); return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`; };
 
 async function pollJira() {
@@ -86,7 +88,10 @@ async function pollJira() {
           ev.who = who(c.author) === who(me) ? 'mine' : who(c.author) === t.reporter ? 'client' : 'team';
           ev.by = c.author?.displayName || '';
           ev.text = adfText(c.body).replace(/\s+/g, ' ').trim().slice(0, 240);
-        } else if (was && was.s !== t.status) { ev.kind = 'status'; ev.text = `Status: ${was.s} → ${t.status}`; }
+        } else if (was && was.s !== t.status) {
+          if (finished(t)) { ev.kind = 'closed'; ev.text = `Encerrado · ${t.status}`; }
+          else { ev.kind = 'status'; ev.text = `Status: ${was.s} → ${t.status}`; }
+        }
       } catch (_) {}
       events.push(ev);
     }
@@ -96,7 +101,7 @@ async function pollJira() {
       try {
         const i = await jget(site, `/rest/api/2/issue/${encodeURIComponent(key)}?fields=${JIRA_FIELDS},resolution`);
         const t = slim(i);
-        if (t.cat === 'done' || i.fields?.resolution) {
+        if (finished(t) || i.fields?.resolution) {
           events.push({ id: key + '|closed|' + t.updated, key, title: t.title, at: t.updated, kind: 'closed', who: 'team', text: `Encerrado · ${i.fields?.resolution?.name || t.status}` });
         }
       } catch (_) {}

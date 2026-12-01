@@ -29,7 +29,9 @@ function tagColors(statuses) {
   }
   return out;
 }
-const stCls = (t) => t.cat === 'done' ? 'done' : waiting(t) ? 'wait' : t.cat === 'indeterminate' ? 'prog' : 'open';
+// finished: ENCERRADO (SUP), CLOSED (OP), or Jira's own done category
+const finished = (t) => t.cat === 'done' || /encerrad|closed|fechad|resolvid|conclu/i.test(t.status || '');
+const stCls = (t) => finished(t) ? 'done' : waiting(t) ? 'wait' : t.cat === 'indeterminate' ? 'prog' : 'open';
 const hot = (p) => /cr[ií]tic|highest|alt|high|urgent/i.test(p || '');
 
 const KIND = {
@@ -81,6 +83,7 @@ setTimeout(load, 3000);
 let focusKey = null, focusTimer = 0;
 export const jiraData = () => data;
 export const jiraIsNew = (t) => isNew(t);
+export const jiraFinished = (t) => finished(t);
 export const jiraColors = (list) => tagColors(list.map((t) => t.status || ''));
 export const onJira = (f) => { subs.add(f); load(); };
 export const openChamados = () => { const p = jiraPage(); if (p) gotoSkillPage(p.id); };
@@ -165,7 +168,7 @@ W.jira = {
     const search = h('div', 'jr-search', lupa, input);
     lupa.onclick = () => { haptic(); const open = !search.classList.contains('open'); search.classList.toggle('open', open); if (open) input.focus(); else { input.value = ''; q = ''; draw(); } };
     input.oninput = () => { q = input.value; draw(); };
-    const filters = h('div', 'jr-filters', fb('all', 'Todos'), fb('wait', 'Aguardando cliente'), fb('today', 'MEET DO DIA'), fb('done', 'FINALIZADOS'), fb('handled', 'TRATADOS'), search, daily);
+    const filters = h('div', 'jr-filters', fb('all', 'TODOS'), fb('wait', 'AGUARDANDO CLIENTE'), fb('today', 'MEET DO DIA'), fb('done', 'FINALIZADOS'), fb('handled', 'TRATADOS'), search, daily);
     const tags = h('div', 'jr-tags');
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
     box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'Chamados'), stats), sync), filters, tags, note, list);
@@ -173,7 +176,7 @@ W.jira = {
     const mark = (s, needle) => { const e = esc(s); if (!needle) return e; const i = String(s).toLowerCase().indexOf(needle); return i < 0 ? e : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + needle.length)) + '</mark>' + esc(s.slice(i + needle.length)); };
     const row = (t, past, needle) => {
       const r = h('button', 'jr-r' + (!past && isNew(t) ? ' new' : '') + (t.key === focusKey ? ' focus' : ''));
-      const sub = past ? `${mark(t.client, needle)} · ${t.cat === 'done' ? 'encerrado' : 'atualizado'} ${filter === 'today' ? 'às ' + hm(t.updated) : ago(t.updated)}` : `${mark(t.client, needle)} · atualizado ${ago(t.updated)}`;
+      const sub = past ? `${mark(t.client, needle)} · ${finished(t) ? 'encerrado' : 'atualizado'} ${filter === 'today' ? 'às ' + hm(t.updated) : ago(t.updated)}` : `${mark(t.client, needle)} · atualizado ${ago(t.updated)}`;
       r.innerHTML = `<div class="jr-key">${mark(t.key, needle)}</div><div class="jr-ttl"><b>${mark(t.title, needle)}</b><span>${sub}</span></div><div class="jr-st ${stCls(t)}" style="color:${colors[t.status] || ''}">${esc(t.status)}</div><div class="jr-pri">Prioridade<b class="${hot(t.pri) ? 'hi' : ''}">${esc(t.pri || '—')}</b></div>`;
       r.onclick = () => openCase(t.key);
       return r;
@@ -182,11 +185,12 @@ W.jira = {
       if (!box.isConnected && box.dataset.drawn) { subs.delete(draw); return; }
       box.dataset.drawn = '1';
       if (focusKey) { filter = 'all'; tagSel.clear(); }   // a case tapped on the Início: show it among all
-      const open = data?.open || [], today = data?.today || [], handled = data?.handled || [];
-      colors = tagColors([...open, ...today, ...handled].map((t) => t.status || ''));
+      // the board lists some finished cases (an OP CLOSED without a resolution date): they go to FINALIZADOS, not Todos
+      const all = data?.open || [], open = all.filter((t) => !finished(t)), today = data?.today || [], handled = data?.handled || [];
+      colors = tagColors([...all, ...today, ...handled].map((t) => t.status || ''));
       const nNew = open.filter(isNew).length, nWait = open.filter(waiting).length;
       stats.innerHTML = `<div><b>${open.length}</b><span>Em aberto</span></div><div class="wt"><b>${nWait}</b><span>Aguardando cliente</span></div><div class="hot"><b>${nNew}</b><span>Com novidade</span></div>`;
-      const done = handled.filter((t) => t.cat === 'done');
+      const done = [...all.filter(finished), ...handled.filter((t) => finished(t) && !all.some((o) => o.key === t.key))];
       const counts = { today: today.length, done: done.length, handled: handled.length };
       filters.querySelectorAll('.jr-f').forEach((b) => { b.classList.toggle('on', b.dataset.f === filter); b.querySelector('b').textContent = counts[b.dataset.f] || ''; });
       daily.hidden = filter !== 'today' || !today.length;
@@ -197,13 +201,14 @@ W.jira = {
         : data.stale ? 'Sem notícias do Jira há mais de 5 minutos: o Chrome do trabalho está aberto?' : '';
       note.hidden = !note.textContent;
       const base0 = filter === 'today' ? today : filter === 'handled' ? handled : filter === 'done' ? done : open.filter((t) => filter === 'all' || waiting(t));
+      if (filter !== 'done') proj = '';   // SUP / OP only matters among the finished ones
       const base = proj ? base0.filter((t) => t.key.startsWith(proj + '-')) : base0;
       // the tags of what this tab shows, with their counts: tap one or more to see only those
       const per = {}; base.forEach((t) => { per[t.status] = (per[t.status] || 0) + 1; });
       for (const s of [...tagSel]) if (!per[s]) tagSel.delete(s);
       // SUP or OP only (tap again: both)
       const pj = (p) => { const b = h('button', 'jr-proj' + (proj === p ? ' on' : ''), p); b.onclick = () => { haptic(); proj = proj === p ? '' : p; draw(); }; return b; };
-      tags.replaceChildren(pj('SUP'), pj('OP'), h('span', 'jr-tl', 'Tags'), ...Object.keys(per).sort().map((s) => {
+      tags.replaceChildren(...(filter === 'done' ? [pj('SUP'), pj('OP')] : []), h('span', 'jr-tl', 'Tags'), ...Object.keys(per).sort().map((s) => {
         const b = h('button', 'jr-tag2' + (tagSel.has(s) ? ' on' : ''), s, h('i', null, String(per[s])));
         b.style.color = colors[s] || ''; b.setAttribute('aria-pressed', String(tagSel.has(s)));
         b.onclick = () => { haptic(); tagSel.has(s) ? tagSel.delete(s) : tagSel.add(s); draw(); };

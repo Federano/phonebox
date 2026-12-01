@@ -57,6 +57,7 @@ test('lists the cases, filters them, opens one and alerts an update on any page'
   // the finished SUPs and OPs, and SUP or OP only
   await expect(w.locator('.jr-f[data-f="new"]')).toHaveCount(0);
   await expect(w.locator('.jr-f[data-f="today"]')).toContainText('MEET DO DIA');
+  await expect(w.locator('.jr-proj')).toHaveCount(0);   // SUP / OP only on FINALIZADOS
   await w.locator('.jr-f[data-f="done"]').click();
   await expect(w.locator('.jr-r')).toHaveCount(3);
   await w.locator('.jr-proj', { hasText: 'OP' }).click();

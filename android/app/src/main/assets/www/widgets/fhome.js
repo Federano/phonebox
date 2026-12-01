@@ -1,7 +1,7 @@
 import { API, LOCALE, fmtTime, h, haptic, media, openNowPlaying } from '../main.js';
 import { W } from '../registry.js';
 import { joinMeeting, meetingsToday } from './meetings.js';
-import { focusCase, jiraColors, jiraData, jiraIsNew, onJira, openChamados } from './jira.js';
+import { focusCase, jiraColors, jiraData, jiraFinished, jiraIsNew, onJira, openChamados } from './jira.js';
 
 // ---------------------------------------------------------------- Federano "Home" (Início), for work
 // The approved option 2 (01/12): the clock and date, a small "tocando agora" and the next meeting at the top; today's
@@ -70,7 +70,7 @@ W.fhome = {
     function drawSups() {
       if (!box.isConnected && box.dataset.drawn) return;
       box.dataset.drawn = '1';
-      const d = jiraData(), open = d?.open || [];
+      const d = jiraData(), open = (d?.open || []).filter((t) => !jiraFinished(t));
       const nNew = open.filter(jiraIsNew).length;
       count.innerHTML = `${open.length}<small>em aberto${nNew ? ` · ${nNew} com novidade` : ''}</small>`;
       const colors = jiraColors(open);
