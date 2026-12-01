@@ -31,8 +31,8 @@ async function jget(site, path) {
   }
   throw Object.assign(new Error('jira ' + r.status), { status: r.status });
 }
-async function search(site, jql) {
-  const q = `jql=${encodeURIComponent(jql)}&fields=${JIRA_FIELDS}&maxResults=50`;
+async function search(site, jql, max = 50) {
+  const q = `jql=${encodeURIComponent(jql)}&fields=${JIRA_FIELDS}&maxResults=${max}`;
   if (!site.endsWith('.atlassian.net')) return (await jget(site, `/rest/api/2/search?${q}`)).issues || [];   // a server: v2 only
   try { return (await jget(site, `/rest/api/3/search/jql?${q}`)).issues || []; }
   catch (_) { return (await jget(site, `/rest/api/2/search?${q}`)).issues || []; }   // servers (and the relay) only have v2
@@ -55,11 +55,16 @@ async function pollJira() {
     const open = (await search(site, 'project in (OP, SUP) AND resolutiondate is EMPTY AND assignee = currentUser() ORDER BY created DESC, updated ASC')).map(slim);
     let { jiraToday } = await chrome.storage.local.get('jiraToday');
     let today = jiraToday?.list || [];
-    if (!jiraToday || jiraToday.site !== site || jiraToday.day !== day() || Date.now() - jiraToday.at > TODAY_EVERY_MS) {
+    if (!jiraToday?.handled || jiraToday.site !== site || jiraToday.day !== day() || Date.now() - jiraToday.at > TODAY_EVERY_MS) {
       try { today = (await search(site, `issuekey in updatedBy(currentUser(), "${day()}") ORDER BY updated DESC`)).map(slim); }
       catch (_) { today = (await search(site, 'assignee = currentUser() AND updated >= startOfDay() ORDER BY updated DESC')).map(slim); }
-      await chrome.storage.local.set({ jiraToday: { site, day: day(), at: Date.now(), list: today } });
+      // every OP and SUP you ever had (open or closed), newest first: the "Tratados" tab
+      let handled = [];
+      try { handled = (await search(site, 'project in (OP, SUP) AND assignee was currentUser() ORDER BY updated DESC', 200)).map(slim); } catch (_) {}
+      await chrome.storage.local.set({ jiraToday: { site, day: day(), at: Date.now(), list: today, handled } });
+      jiraToday = { handled };
     }
+    const handled = jiraToday?.handled || [];
     // what changed since the last look: one event per case (its newest comment, or a status change)
     const { jiraSeen } = await chrome.storage.local.get('jiraSeen');
     const seen = jiraSeen || null, next = {}, events = [];
@@ -85,9 +90,19 @@ async function pollJira() {
       } catch (_) {}
       events.push(ev);
     }
-    // a case that left your open list (closed or handed over) is not an alert
+    // a case that left your open list: closed (an alert, "encerrado") or handed to someone else (no alert)
+    for (const key of Object.keys(seen || {})) {
+      if (next[key]) continue;
+      try {
+        const i = await jget(site, `/rest/api/2/issue/${encodeURIComponent(key)}?fields=${JIRA_FIELDS},resolution`);
+        const t = slim(i);
+        if (t.cat === 'done' || i.fields?.resolution) {
+          events.push({ id: key + '|closed|' + t.updated, key, title: t.title, at: t.updated, kind: 'closed', who: 'team', text: `Encerrado · ${i.fields?.resolution?.name || t.status}` });
+        }
+      } catch (_) {}
+    }
     await chrome.storage.local.set({ jiraSeen: next });
-    report = { ok: true, site, me: me.displayName || '', open, today, events };
+    report = { ok: true, site, me: me.displayName || '', open, today, handled, events };
   } catch (e) {
     report = { ok: false, site, error: e.status === 401 || e.status === 403 ? 'login' : 'erro' };
   }

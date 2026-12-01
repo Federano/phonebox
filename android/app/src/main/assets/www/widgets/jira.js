@@ -40,6 +40,7 @@ const KIND = {
   status: { label: 'Status mudou', color: '#6fb6ff', notes: [587, 784] },
   new: { label: 'Novo chamado', color: '#ff2a4f', notes: [988, 1318] },
   update: { label: 'Chamado atualizado', color: '#6fb6ff', notes: [587, 784] },
+  closed: { label: 'Chamado encerrado', color: '#8ee0a8', notes: [784, 988, 1318] },
 };
 const kindOf = (e) => e.kind === 'comment' ? (KIND[e.who] ? e.who : 'team') : e.kind === 'private' ? 'private' : KIND[e.kind] ? e.kind : 'update';
 const ICO = {
@@ -50,6 +51,7 @@ const ICO = {
   status: '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>',
   new: '<path d="M12 5v14M5 12h14"/>',
   update: '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>',
+  closed: '<path d="m5 12 5 5 9-10"/>',
 };
 
 // ---- shared data: one poll for the page and the alerts
@@ -109,8 +111,10 @@ function chime(kind) {
   } catch (_) {}
 }
 
-// ---- the alert, over whatever screen is open (the screen under it keeps running)
-let alerted = new Set(ls('federano.jiraAlerted', null) || []), first = !ls('federano.jiraAlerted', null), box = null, timer = 0;
+// ---- the alert: a card in the middle of the screen over a dimmed background, 30 s on screen; "Lembrar de novo" brings it
+// back in 5 minutes (the screen under it keeps running)
+const SHOW_S = 30, LATER_MS = 5 * 60000;
+let alerted = new Set(ls('federano.jiraAlerted', null) || []), first = !ls('federano.jiraAlerted', null), box = null, veil = null, timer = 0;
 function alertNew() {
   const evs = (data?.events || []).filter((e) => e && e.id && !alerted.has(e.id));
   evs.forEach((e) => alerted.add(e.id));
@@ -121,60 +125,69 @@ function alertNew() {
 }
 function show(e, more) {
   const kind = kindOf(e), k = KIND[kind];
-  const close = () => { clearInterval(timer); if (!box) return; const b = box; box = null; b.classList.add('out'); setTimeout(() => b.remove(), 320); };
-  box?.remove(); clearInterval(timer);
-  const ring = h('div', 'jr-ring'); ring.innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"/><circle class="fg" cx="22" cy="22" r="18" stroke-dasharray="113.1"/></svg><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICO[kind]}</svg></i>`;
-  const tag = h('span', 'jr-tag' + (kind === 'private' ? ' priv' : ''), kind === 'private' ? 'Privado' : e.kind === 'comment' ? 'Público' : 'Jira');
-  const go = h('button', 'jr-btn go', 'Abrir no navegador'), see = h('button', 'jr-btn', 'Ver chamados'), later = h('button', 'jr-btn', 'Depois');
-  go.onclick = () => { close(); openCase(e.key); };
-  see.onclick = () => { haptic(); close(); const p = jiraPage(); if (p) gotoSkillPage(p.id); };
-  later.onclick = () => { haptic(); close(); };
-  box = h('div', 'jr-alert', ring, h('div', 'jr-body',
-    h('div', 'jr-who', k.label + (e.by ? ` · ${e.by}` : ''), tag),
-    h('div', 'jr-title', `${e.key} · ${e.title || ''}`),
-    h('div', 'jr-text', e.text || ''),
-    h('div', 'jr-row', go, see, later)), more > 0 ? h('span', 'jr-more', `+${more} novidades`) : '');
+  clearInterval(timer); box?.remove(); veil?.remove();
+  const done = () => { clearInterval(timer); const b = box, v = veil; box = veil = null; b?.classList.add('out'); v?.classList.remove('in'); setTimeout(() => { b?.remove(); v?.remove(); }, 320); };
+  veil = h('div', 'jr-veil'); veil.onclick = () => { haptic(); done(); };
+  const ico = h('div', 'jr-ico'); ico.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[kind]}</svg>`;
+  const tag = h('span', 'jr-tag' + (kind === 'private' ? ' priv' : ''), kind === 'private' ? 'Privado' : kind === 'closed' ? 'Resolvido' : e.kind === 'comment' ? 'Público' : 'Jira');
+  const go = h('button', 'jr-btn go', 'Abrir no navegador'), later = h('button', 'jr-btn', 'Lembrar de novo'), ok = h('button', 'jr-btn', 'Ok, vi');
+  go.onclick = () => { done(); focusCase(e.key); };
+  later.onclick = () => { haptic(); done(); setTimeout(() => show(e, 0), LATER_MS); toast(`${e.key}: lembro de novo em 5 minutos.`); };
+  ok.onclick = () => { haptic(); done(); };
+  const bar = h('i'), left = h('div', 'jr-left');
+  box = h('div', 'jr-alert', h('div', 'jr-top', ico, h('div', null, h('div', 'jr-who', k.label + (e.by ? ` · ${e.by}` : ''), tag), h('div', 'jr-key2', e.key))),
+    h('div', 'jr-title', e.title || ''), h('div', 'jr-text', e.text || ''), h('div', 'jr-row', go, later, ok), h('div', 'jr-bar', bar), left,
+    more > 0 ? h('span', 'jr-more', `+${more} novidades`) : '');
   box.style.setProperty('--who', k.color);
-  box.setAttribute('role', 'status');
-  document.body.append(box);
-  requestAnimationFrame(() => requestAnimationFrame(() => box?.classList.add('in')));
+  box.setAttribute('role', 'alertdialog');
+  document.body.append(veil, box);
+  requestAnimationFrame(() => requestAnimationFrame(() => { veil?.classList.add('in'); box?.classList.add('in'); }));
   chime(kind); buzz('0,120,80,120');
-  const fg = ring.querySelector('.fg'), start = Date.now();
-  timer = setInterval(() => { const p = Math.min(1, (Date.now() - start) / 10000); fg.style.strokeDashoffset = String(113.1 * p); if (p >= 1) close(); }, 100);
+  const start = Date.now();
+  const tick = () => { const s = (Date.now() - start) / 1000; bar.style.transform = `scaleX(${Math.max(0, 1 - s / SHOW_S)})`; left.textContent = `some em ${Math.max(0, Math.ceil(SHOW_S - s))} s`; if (s >= SHOW_S) done(); };
+  tick(); timer = setInterval(tick, 250);
 }
 
 W.jira = {
   bare: true, needs: [],
   create(box) {
     box.classList.add('w-jira');
-    let filter = 'all';
+    let filter = 'all', q = '';
+    const tagSel = new Set();
     const stats = h('div', 'jr-stats'), sync = h('div', 'jr-sync');
     const daily = h('button', 'jr-daily', 'MEET DIARIA');
     daily.onclick = async () => { haptic(); const r = await post('/jira/daily'); toast(r.ok ? `Abrindo ${r.count} chamados no grupo MEET DIARIA…` : r.error || 'Não consegui abrir.', r.ok ? '' : 'err'); };
-    const fb = (f, label) => { const b = h('button', 'jr-f', label, h('b')); b.dataset.f = f; b.onclick = () => { haptic(); filter = f; draw(); }; return b; };
-    const filters = h('div', 'jr-filters', fb('all', 'Todos'), fb('new', 'Com novidade'), fb('wait', 'Aguardando cliente'), fb('today', 'Atualizados hoje'), daily);
+    const fb = (f, label) => { const b = h('button', 'jr-f', label, h('b')); b.dataset.f = f; b.onclick = () => { haptic(); filter = f; tagSel.clear(); draw(); }; return b; };
+    // the magnifier opens into a search field (number, title or client)
+    const input = h('input'); input.type = 'search'; input.placeholder = 'Número, título ou cliente'; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Procurar chamado');
+    const lupa = h('button', 'jr-lupa'); lupa.setAttribute('aria-label', 'Procurar chamado');
+    lupa.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+    const search = h('div', 'jr-search', lupa, input);
+    lupa.onclick = () => { haptic(); const open = !search.classList.contains('open'); search.classList.toggle('open', open); if (open) input.focus(); else { input.value = ''; q = ''; draw(); } };
+    input.oninput = () => { q = input.value; draw(); };
+    const filters = h('div', 'jr-filters', fb('all', 'Todos'), fb('new', 'Com novidade'), fb('wait', 'Aguardando cliente'), fb('today', 'ATUALIZADOS HOJE'), fb('handled', 'TRATADOS'), search, daily);
+    const tags = h('div', 'jr-tags');
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
-    box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'Chamados'), stats), sync), filters, note, list);
+    box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'Chamados'), stats), sync), filters, tags, note, list);
     let colors = {};
-    const row = (t, today) => {
-      const r = h('button', 'jr-r' + (!today && isNew(t) ? ' new' : '') + (t.key === focusKey ? ' focus' : ''));
-      const sub = today ? `${esc(t.client)} · ${t.cat === 'done' ? 'encerrado' : 'atualizado'} às ${hm(t.updated)}` : `${esc(t.client)} · atualizado ${ago(t.updated)}`;
-      r.innerHTML = `<div class="jr-key">${esc(t.key)}</div><div class="jr-ttl"><b>${esc(t.title)}</b><span>${sub}</span></div><div class="jr-st ${stCls(t)}" style="color:${colors[t.status] || ''}">${esc(t.status)}</div><div class="jr-pri">Prioridade<b class="${hot(t.pri) ? 'hi' : ''}">${esc(t.pri || '—')}</b></div>`;
+    const mark = (s, needle) => { const e = esc(s); if (!needle) return e; const i = String(s).toLowerCase().indexOf(needle); return i < 0 ? e : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + needle.length)) + '</mark>' + esc(s.slice(i + needle.length)); };
+    const row = (t, past, needle) => {
+      const r = h('button', 'jr-r' + (!past && isNew(t) ? ' new' : '') + (t.key === focusKey ? ' focus' : ''));
+      const sub = past ? `${mark(t.client, needle)} · ${t.cat === 'done' ? 'encerrado' : 'atualizado'} ${filter === 'today' ? 'às ' + hm(t.updated) : ago(t.updated)}` : `${mark(t.client, needle)} · atualizado ${ago(t.updated)}`;
+      r.innerHTML = `<div class="jr-key">${mark(t.key, needle)}</div><div class="jr-ttl"><b>${mark(t.title, needle)}</b><span>${sub}</span></div><div class="jr-st ${stCls(t)}" style="color:${colors[t.status] || ''}">${esc(t.status)}</div><div class="jr-pri">Prioridade<b class="${hot(t.pri) ? 'hi' : ''}">${esc(t.pri || '—')}</b></div>`;
       r.onclick = () => openCase(t.key);
       return r;
     };
     function draw() {
       if (!box.isConnected && box.dataset.drawn) { subs.delete(draw); return; }
       box.dataset.drawn = '1';
-      if (focusKey) filter = 'all';   // a case tapped on the Início: show it among all
-      const open = data?.open || [], today = data?.today || [];
-      colors = tagColors([...open, ...today].map((t) => t.status || ''));
+      if (focusKey) { filter = 'all'; tagSel.clear(); }   // a case tapped on the Início: show it among all
+      const open = data?.open || [], today = data?.today || [], handled = data?.handled || [];
+      colors = tagColors([...open, ...today, ...handled].map((t) => t.status || ''));
       const nNew = open.filter(isNew).length, nWait = open.filter(waiting).length;
       stats.innerHTML = `<div><b>${open.length}</b><span>Em aberto</span></div><div class="wt"><b>${nWait}</b><span>Aguardando cliente</span></div><div class="hot"><b>${nNew}</b><span>Com novidade</span></div>`;
-      filters.querySelectorAll('.jr-f').forEach((b) => {
-        b.classList.toggle('on', b.dataset.f === filter);
-        b.querySelector('b').textContent = b.dataset.f === 'new' && nNew ? nNew : b.dataset.f === 'today' && today.length ? today.length : '';
-      });
+      const counts = { new: nNew, today: today.length, handled: handled.length };
+      filters.querySelectorAll('.jr-f').forEach((b) => { b.classList.toggle('on', b.dataset.f === filter); b.querySelector('b').textContent = counts[b.dataset.f] || ''; });
       daily.hidden = filter !== 'today' || !today.length;
       sync.replaceChildren(h('i', data?.stale || data?.error ? 'off' : ''), data?.at ? `Jira · atualizado às ${hm(data.at)} · na hora pelo Gmail` : 'Jira');
       note.textContent = !data ? 'Carregando…'
@@ -182,10 +195,21 @@ W.jira = {
         : data.error === 'login' ? 'O Jira pediu login: entre no Jira no Chrome do trabalho.'
         : data.stale ? 'Sem notícias do Jira há mais de 5 minutos: o Chrome do trabalho está aberto?' : '';
       note.hidden = !note.textContent;
-      const shown = filter === 'today' ? today : open.filter((t) => filter === 'all' || (filter === 'new' ? isNew(t) : waiting(t)));
-      list.replaceChildren(...shown.map((t) => row(t, filter === 'today')));
+      const base = filter === 'today' ? today : filter === 'handled' ? handled : open.filter((t) => filter === 'all' || (filter === 'new' ? isNew(t) : waiting(t)));
+      // the tags of what this tab shows, with their counts: tap one or more to see only those
+      const per = {}; base.forEach((t) => { per[t.status] = (per[t.status] || 0) + 1; });
+      for (const s of [...tagSel]) if (!per[s]) tagSel.delete(s);
+      tags.replaceChildren(h('span', 'jr-tl', 'Tags'), ...Object.keys(per).sort().map((s) => {
+        const b = h('button', 'jr-tag2' + (tagSel.has(s) ? ' on' : ''), s, h('i', null, String(per[s])));
+        b.style.color = colors[s] || ''; b.setAttribute('aria-pressed', String(tagSel.has(s)));
+        b.onclick = () => { haptic(); tagSel.has(s) ? tagSel.delete(s) : tagSel.add(s); draw(); };
+        return b;
+      }), ...(tagSel.size ? [Object.assign(h('button', 'jr-clear', 'limpar'), { onclick: () => { haptic(); tagSel.clear(); draw(); } })] : []));
+      const needle = q.trim().toLowerCase();
+      const shown = base.filter((t) => (!tagSel.size || tagSel.has(t.status)) && (!needle || `${t.key} ${t.title} ${t.client}`.toLowerCase().includes(needle)));
+      list.replaceChildren(...shown.map((t) => row(t, filter === 'today' || filter === 'handled', needle)));
       list.querySelector('.focus')?.scrollIntoView({ block: 'nearest' });
-      if (data && !data.error && !shown.length) list.append(h('div', 'jr-empty', filter === 'today' ? 'Nenhum chamado atualizado hoje.' : 'Nada aqui.'));
+      if (data && !data.error && !shown.length) list.append(h('div', 'jr-empty', needle ? `Nenhum chamado com “${q}”.` : tagSel.size ? 'Nenhum chamado com essas tags.' : filter === 'today' ? 'Nenhum chamado atualizado hoje.' : filter === 'handled' ? 'A lista de tratados chega na próxima leitura do Jira (até 5 minutos).' : 'Nada aqui.'));
     }
     subs.add(draw); draw(); load();
     return { update() {} };

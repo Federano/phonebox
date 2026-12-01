@@ -544,6 +544,10 @@
           c('SUP-2470', 'Usuário sem acesso ao relatório de comissões', 'Clínica Vida Plena', 'Aberto', 'new', 'Medium', 38)],
         today: [c('SUP-2481', 'Erro ao emitir nota fiscal no módulo de vendas', 'Mercado Bom Preço', 'Aguardando cliente', 'indeterminate', 'High', 4),
           c('SUP-2440', 'Boleto saindo com a data de vencimento errada', 'Auto Peças Rocha', 'Resolvido', 'done', 'Medium', 90)],
+        handled: [c('SUP-2481', 'Erro ao emitir nota fiscal no módulo de vendas', 'Mercado Bom Preço', 'Aguardando cliente', 'indeterminate', 'High', 4),
+          c('SUP-2440', 'Boleto saindo com a data de vencimento errada', 'Auto Peças Rocha', 'Resolvido', 'done', 'Medium', 90),
+          c('OP-1201', 'Ajuste de permissão no módulo financeiro', 'Padaria Trigo de Ouro', 'Fechado', 'done', 'Low', 4000),
+          c('SUP-2301', 'Relatório de vendas sem filtro por loja', 'Loja Casa Nova', 'Resolvido', 'done', 'Medium', 9000)],
         events: store.get('pb-demo-jira-ev', []) });
     }
     if (path === '/api/jira/open' && method === 'POST') return json({ ok: true });
