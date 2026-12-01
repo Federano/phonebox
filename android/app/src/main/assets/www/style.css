@@ -2196,3 +2196,6 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 .w-fsys .fs-track { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: .7cqw; }
 .w-fsys .fs-track i { display: block; height: 100%; background: #ff2a4f; border-radius: 4px; transition: width .6s ease; }
 .w-fsys .fs-hint { margin: auto 0 0; font-size: max(11px, 1.1cqw); color: var(--fm); line-height: 1.5; }
+.w-jira .jr-proj { font: 700 max(10px, 1cqw) ui-monospace, "Roboto Mono", monospace; padding: .35cqw 1.1cqw; border-radius: 999px; border: 1px solid var(--line); color: var(--fm); background: transparent; }
+.w-jira .jr-proj.on { color: #fff; border-color: #ff2a4f; background: rgba(255, 42, 79, .16); }
+.w-jira .jr-proj + .jr-tl { margin-left: 1cqw; }

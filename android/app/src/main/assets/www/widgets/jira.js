@@ -152,7 +152,7 @@ W.jira = {
   bare: true, needs: [],
   create(box) {
     box.classList.add('w-jira');
-    let filter = 'all', q = '';
+    let filter = 'all', q = '', proj = '';   // proj: '' (both), 'SUP' or 'OP'
     const tagSel = new Set();
     const stats = h('div', 'jr-stats'), sync = h('div', 'jr-sync');
     const daily = h('button', 'jr-daily', 'MEET DIARIA');
@@ -165,7 +165,7 @@ W.jira = {
     const search = h('div', 'jr-search', lupa, input);
     lupa.onclick = () => { haptic(); const open = !search.classList.contains('open'); search.classList.toggle('open', open); if (open) input.focus(); else { input.value = ''; q = ''; draw(); } };
     input.oninput = () => { q = input.value; draw(); };
-    const filters = h('div', 'jr-filters', fb('all', 'Todos'), fb('new', 'Com novidade'), fb('wait', 'Aguardando cliente'), fb('today', 'ATUALIZADOS HOJE'), fb('handled', 'TRATADOS'), search, daily);
+    const filters = h('div', 'jr-filters', fb('all', 'Todos'), fb('wait', 'Aguardando cliente'), fb('today', 'MEET DO DIA'), fb('done', 'FINALIZADOS'), fb('handled', 'TRATADOS'), search, daily);
     const tags = h('div', 'jr-tags');
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
     box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'Chamados'), stats), sync), filters, tags, note, list);
@@ -186,7 +186,8 @@ W.jira = {
       colors = tagColors([...open, ...today, ...handled].map((t) => t.status || ''));
       const nNew = open.filter(isNew).length, nWait = open.filter(waiting).length;
       stats.innerHTML = `<div><b>${open.length}</b><span>Em aberto</span></div><div class="wt"><b>${nWait}</b><span>Aguardando cliente</span></div><div class="hot"><b>${nNew}</b><span>Com novidade</span></div>`;
-      const counts = { new: nNew, today: today.length, handled: handled.length };
+      const done = handled.filter((t) => t.cat === 'done');
+      const counts = { today: today.length, done: done.length, handled: handled.length };
       filters.querySelectorAll('.jr-f').forEach((b) => { b.classList.toggle('on', b.dataset.f === filter); b.querySelector('b').textContent = counts[b.dataset.f] || ''; });
       daily.hidden = filter !== 'today' || !today.length;
       sync.replaceChildren(h('i', data?.stale || data?.error ? 'off' : ''), data?.at ? `Jira · atualizado às ${hm(data.at)} · na hora pelo Gmail` : 'Jira');
@@ -195,11 +196,14 @@ W.jira = {
         : data.error === 'login' ? 'O Jira pediu login: entre no Jira no Chrome do trabalho.'
         : data.stale ? 'Sem notícias do Jira há mais de 5 minutos: o Chrome do trabalho está aberto?' : '';
       note.hidden = !note.textContent;
-      const base = filter === 'today' ? today : filter === 'handled' ? handled : open.filter((t) => filter === 'all' || (filter === 'new' ? isNew(t) : waiting(t)));
+      const base0 = filter === 'today' ? today : filter === 'handled' ? handled : filter === 'done' ? done : open.filter((t) => filter === 'all' || waiting(t));
+      const base = proj ? base0.filter((t) => t.key.startsWith(proj + '-')) : base0;
       // the tags of what this tab shows, with their counts: tap one or more to see only those
       const per = {}; base.forEach((t) => { per[t.status] = (per[t.status] || 0) + 1; });
       for (const s of [...tagSel]) if (!per[s]) tagSel.delete(s);
-      tags.replaceChildren(h('span', 'jr-tl', 'Tags'), ...Object.keys(per).sort().map((s) => {
+      // SUP or OP only (tap again: both)
+      const pj = (p) => { const b = h('button', 'jr-proj' + (proj === p ? ' on' : ''), p); b.onclick = () => { haptic(); proj = proj === p ? '' : p; draw(); }; return b; };
+      tags.replaceChildren(pj('SUP'), pj('OP'), h('span', 'jr-tl', 'Tags'), ...Object.keys(per).sort().map((s) => {
         const b = h('button', 'jr-tag2' + (tagSel.has(s) ? ' on' : ''), s, h('i', null, String(per[s])));
         b.style.color = colors[s] || ''; b.setAttribute('aria-pressed', String(tagSel.has(s)));
         b.onclick = () => { haptic(); tagSel.has(s) ? tagSel.delete(s) : tagSel.add(s); draw(); };
@@ -207,9 +211,9 @@ W.jira = {
       }), ...(tagSel.size ? [Object.assign(h('button', 'jr-clear', 'limpar'), { onclick: () => { haptic(); tagSel.clear(); draw(); } })] : []));
       const needle = q.trim().toLowerCase();
       const shown = base.filter((t) => (!tagSel.size || tagSel.has(t.status)) && (!needle || `${t.key} ${t.title} ${t.client}`.toLowerCase().includes(needle)));
-      list.replaceChildren(...shown.map((t) => row(t, filter === 'today' || filter === 'handled', needle)));
+      list.replaceChildren(...shown.map((t) => row(t, filter === 'today' || filter === 'handled' || filter === 'done', needle)));
       list.querySelector('.focus')?.scrollIntoView({ block: 'nearest' });
-      if (data && !data.error && !shown.length) list.append(h('div', 'jr-empty', needle ? `Nenhum chamado com “${q}”.` : tagSel.size ? 'Nenhum chamado com essas tags.' : filter === 'today' ? 'Nenhum chamado atualizado hoje.' : filter === 'handled' ? 'A lista de tratados chega na próxima leitura do Jira (até 5 minutos).' : 'Nada aqui.'));
+      if (data && !data.error && !shown.length) list.append(h('div', 'jr-empty', needle ? `Nenhum chamado com “${q}”.` : tagSel.size ? 'Nenhum chamado com essas tags.' : filter === 'today' ? 'Nenhum chamado mexido hoje.' : filter === 'done' ? 'Nenhum chamado finalizado na lista (ela chega na próxima leitura do Jira).' : filter === 'handled' ? 'A lista de tratados chega na próxima leitura do Jira (até 5 minutos).' : 'Nada aqui.'));
     }
     subs.add(draw); draw(); load();
     return { update() {} };

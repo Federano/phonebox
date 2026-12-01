@@ -54,6 +54,15 @@ test('lists the cases, filters them, opens one and alerts an update on any page'
   await w.locator('.jr-f[data-f="handled"]').click();
   await expect(w.locator('.jr-r')).toHaveCount(4);
   await expect(w.locator('.jr-r .jr-key', { hasText: 'OP-1201' })).toHaveCount(1);
+  // the finished SUPs and OPs, and SUP or OP only
+  await expect(w.locator('.jr-f[data-f="new"]')).toHaveCount(0);
+  await expect(w.locator('.jr-f[data-f="today"]')).toContainText('MEET DO DIA');
+  await w.locator('.jr-f[data-f="done"]').click();
+  await expect(w.locator('.jr-r')).toHaveCount(3);
+  await w.locator('.jr-proj', { hasText: 'OP' }).click();
+  await expect(w.locator('.jr-r')).toHaveCount(1);
+  await w.locator('.jr-proj', { hasText: 'OP' }).click();
+  await expect(w.locator('.jr-r')).toHaveCount(3);
   await w.locator('.jr-f[data-f="wait"]').click();
   await expect(w.locator('.jr-r')).toHaveCount(1);
   await w.locator('.jr-f[data-f="today"]').click();
