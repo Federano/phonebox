@@ -1,9 +1,15 @@
 import { D, api, cfg, emit, h, haptic, online } from '../main.js';
 import { W } from '../registry.js';
-import { shortcutIconSvg } from '../shortcut-icons.js';
+import { shortcutAppIcon, shortcutIconSvg } from '../shortcut-icons.js';
 
 const NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
 const ICONS = { claude: 'claude', codex: 'chatgpt' };
+// the agent's messages, in Portuguese
+const PT = {
+  'Not signed in to Claude Code': 'O Claude Code não está conectado neste PC: rode "claude" no terminal e entre na conta.',
+  'No quota data in recent sessions': 'O Codex não informou limites nas sessões recentes (eles aparecem depois de usar o Codex).',
+  'Credits not enabled': 'Créditos não ativados',
+};
 const value = (n) => typeof n === 'number' && Number.isFinite(n);
 const number = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const duration = (ms) => {
@@ -86,7 +92,7 @@ function localSession(codex) {
 function providerCard(provider) {
   const card = h('article', 'qb-card'); card.dataset.provider = provider.id;
   const logo = h('span', 'qb-provider-icon'); logo.setAttribute('aria-hidden', 'true');
-  logo.innerHTML = ICONS[provider.id] ? shortcutIconSvg(ICONS[provider.id]) : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></svg>';
+  logo.innerHTML = ICONS[provider.id] ? shortcutIconSvg(shortcutAppIcon({ icon: 'app:' + ICONS[provider.id] })) : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></svg>';
   const description = [provider.plan, provider.source && `Fonte: ${provider.source}`].filter(Boolean).join(' · ');
   card.append(h('div', 'qb-provider-head', logo,
     h('div', null, h('h3', null, provider.name || NAMES[provider.id] || provider.id), h('p', null, description || 'Sem leitura disponível'))));
@@ -101,8 +107,8 @@ function providerCard(provider) {
   for (const limit of other) card.append(windowCard(limit, 'other'));
   const session = localSession(provider.codex);
   if (session) card.append(session);
-  if (provider.extra) card.append(h('p', 'qb-extra', provider.extra));
-  if (provider.error) card.append(h('p', 'qb-error', provider.error));
+  if (provider.extra) card.append(h('p', 'qb-extra', PT[provider.extra] || provider.extra));
+  if (provider.error) card.append(h('p', 'qb-error', PT[provider.error] || provider.error));
   card.append(h('div', 'qb-provider-foot', age(provider.updatedAt)));
   return card;
 }

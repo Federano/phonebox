@@ -33,6 +33,22 @@ public class JiraHubTests
         Assert.True(j.Snapshot(2000 + 12 * 60_000)["stale"]!.GetValue<bool>());
     }
 
+    [Fact]
+    public void ARestartKeepsTheLastRead()
+    {
+        var f = Path.Combine(Path.GetTempPath(), "jira-" + Guid.NewGuid() + ".json");
+        try
+        {
+            new JiraHub(f).Report(Rep(true, "a"), 1000);
+            var j = new JiraHub(f);
+            Assert.Equal("https://polibras.atlassian.net", j.Site);
+            Assert.Single(j.Snapshot(1000)["events"]!.AsArray());
+            File.WriteAllText(f, "{oops");
+            Assert.Null(new JiraHub(f).Site);           // a damaged file: empty, no crash
+        }
+        finally { File.Delete(f); }
+    }
+
     [Theory]
     [InlineData("https://polibras.atlassian.net", true)]
     [InlineData("https://jira.polibrasnet.com.br", true)]

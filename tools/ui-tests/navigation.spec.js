@@ -139,6 +139,9 @@ test('page pause button and dots hold block idle return and rule switches with 2
 
 test('switching to another page automatically clears page pause', async ({ page }) => {
   await show(page, { idleReturnSec: 30 });
+  // Federano keeps the panel where it is while Spotify plays (and for a minute after): the demo's song is paused first
+  await page.evaluate(() => fetch('/api/media/pause', { method: 'POST' }));
+  await step(page, 61_000);
   await page.keyboard.press('ArrowRight');
   expect(await activeDot(page)).toBe(1);
 

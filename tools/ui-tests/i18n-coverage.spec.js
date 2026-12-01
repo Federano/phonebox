@@ -115,6 +115,9 @@ test('the settings page shows no English left in Vietnamese, with every section 
     'UMIDIGI BISON', 'samsung SM-X200',
     // literal values the API accepts, shown inside <code>: translating them would break the examples
     '(ok / warn / error)', '(ok / warn / error),',
+    // Federano's own widgets and settings are written in Portuguese, the owner's language, and are not translated
+    'Chamados do Jira', 'Sistema do Federano', 'Falar com o Federano', 'Conectar Google Agenda',
+    'Fale (microfone) ou digite: o Federano executa a skill correspondente e responde.', 'O aviso some sozinho depois de (segundos)',
   ].concat(
     // English names of the other languages in the picker
     ['English', 'Deutsch', 'Français', 'Español', 'Italiano', 'Nederlands', 'Polski', 'Русский', '中文', 'Türkçe', 'Português'],
@@ -150,6 +153,10 @@ test('every string in widgets.json and templates.json has a Vietnamese catalog e
     const isValue = (s) => /^[\d.,%\-/+ ]+$/.test(s);
     // TRY is the Turkish lira code, used as a currency label: translating it would turn the code into a word.
     const NOT_TRANSLATED = new Set(['TRY']);
+    // Federano's own widgets are written in Portuguese (the owner's language) and are not translated
+    const FEDERANO = new Set(['lyrics', 'meetings', 'jira', 'fsystem', 'fhome', 'federano']);
+    for (const w of widgets) if (FEDERANO.has(w.type)) for (const s of [w.name, w.desc, ...(w.options || []).flatMap((o) => [o.label, ...(o.choices || []).map((c) => c[1])])]) wanted.delete(s);
+    for (const t of templates) if (t.title === 'Federano') { wanted.delete(t.title); wanted.delete(t.desc); }
     const missing = [...wanted].filter((s) => !(s in vi) && !NOT_TRANSLATED.has(s) && !isValue(s));
     return { widgets: widgets.length, templates: templates.length, wanted: wanted.size, missing };
   });

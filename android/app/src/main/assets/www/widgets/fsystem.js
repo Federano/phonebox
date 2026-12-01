@@ -51,6 +51,7 @@ W.fsystem = {
       over.replaceChildren(
         bar('Memória em uso', pc.ramTotalGb ? `${r1(pc.ramUsedGb)} / ${Math.round(pc.ramTotalGb)} GB` : '—', pc.ramTotalGb ? pc.ramUsedGb / pc.ramTotalGb * 100 : 0),
         bar('Memória da GPU', g ? `${r1(g.used)} / ${Math.round(g.total)} GB` : '—', g ? g.used / g.total * 100 : 0),
+        ...(pc.disks || []).slice(0, 2).map((d) => bar(`Disco ${d.name}`, `${Math.round(d.usedGb)} / ${Math.round(d.totalGb)} GB`, d.totalGb ? d.usedGb / d.totalGb * 100 : 0)),
         bar('Uso da rede', `↓ ${rateStr(pc.netDownBps)} · ↑ ${rateStr(pc.netUpBps)}`, pc.netDownBps != null ? pc.netDownBps / METRICS.net.max(s) * 100 : 0));
     }
     return { update: draw };

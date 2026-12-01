@@ -18,7 +18,7 @@ test('the system page shows the metrics, switches the chart and the overview', a
   await expect(w.locator('.fs-metric')).toHaveCount(4);
   await expect(w.locator('.fs-metric.on .fs-lbl')).toHaveText('CPU');
   await expect(w.locator('.fs-big')).toHaveText(/\d+%/);
-  await expect(w.locator('.fs-bar')).toHaveCount(3);
+  await expect(w.locator('.fs-bar')).toHaveCount(5);   // memory, GPU memory, two disks, network
   await w.locator('.fs-metric', { hasText: 'Memória' }).click();
   await expect(w.locator('.fs-name')).toHaveText('Memória RAM');
   await expect(w.locator('.fs-big')).toContainText('GB');

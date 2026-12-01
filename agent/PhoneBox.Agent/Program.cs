@@ -76,7 +76,7 @@ builder.Services.AddSingleton<SkillEngine>();
 builder.Services.AddSingleton<LyricsService>();
 builder.Services.AddSingleton<YouTubeTracker>();
 builder.Services.AddSingleton<MeetHub>();
-builder.Services.AddSingleton<JiraHub>();
+builder.Services.AddSingleton(new JiraHub(Path.Combine(AppPaths.LocalDir, "jira.json")));
 builder.Services.AddSingleton<GoogleCalendar>();
 builder.Services.AddSingleton<MirrorCapture>();
 builder.Services.AddSingleton<MirrorOffers>();
