@@ -47,7 +47,8 @@ async function pollJira() {
   let report;
   try {
     const me = await jget(site, '/rest/api/2/myself');
-    const open = (await search(site, 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC')).map(slim);
+    // the same cases as Fernando's board: OP and SUP, not resolved, his, newest first
+    const open = (await search(site, 'project in (OP, SUP) AND resolutiondate is EMPTY AND assignee = currentUser() ORDER BY created DESC, updated ASC')).map(slim);
     let today = [];
     try { today = (await search(site, `issuekey in updatedBy(currentUser(), "${day()}") ORDER BY updated DESC`)).map(slim); }
     catch (_) { today = (await search(site, 'assignee = currentUser() AND updated >= startOfDay() ORDER BY updated DESC')).map(slim); }
