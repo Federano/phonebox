@@ -2057,3 +2057,8 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 .mirror-eco.on { color: #ff2a4f; border: 1px solid #ff2a4f; }
 .mirror.chrome .mirror-eco { opacity: 1; } .mirror:not(.chrome) .mirror-eco { pointer-events: none; }
 .f-pin-sec { grid-column: 1 / -1; font: 400 12px ui-monospace, "Roboto Mono", monospace; letter-spacing: .2em; text-transform: uppercase; color: #8a8a90; margin-top: 10px; }
+/* Início: the date beside the clock (weekday above, day and month below) */
+.w-fhome .fh-clock { display: flex; align-items: center; gap: 1.6cqw; }
+.w-fhome .fh-date { display: flex; flex-direction: column; gap: .3cqw; padding-left: 1.6cqw; border-left: 1px solid rgba(255, 255, 255, .14); text-transform: capitalize; }
+.w-fhome .fh-date b { font-weight: 300; font-size: 2.2cqw; line-height: 1.1; color: #f4f4f6; }
+.w-fhome .fh-date span { font: 400 max(11px, 1.3cqw) ui-monospace, "Roboto Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--fm); }

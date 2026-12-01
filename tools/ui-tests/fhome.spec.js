@@ -19,6 +19,8 @@ test('the start page shows the time, the PC, the song, the meetings, the system 
   await page.reload();
   const home = page.locator('.w-fhome');
   await expect(home.locator('.fh-time')).toHaveText(/^\d\d:\d\d$/);
+  await expect(home.locator('.fh-clock .fh-date b')).not.toBeEmpty();   // the date sits beside the clock
+  expect(await home.locator('.fh-date').evaluate((d) => d.getBoundingClientRect().left > d.previousElementSibling.getBoundingClientRect().right)).toBe(true);
   await expect(home.locator('.fh-pill').first()).toContainText('PC online');
   await expect(home.locator('.fh-pill', { hasText: 'CPU' }).locator('b')).not.toBeEmpty();
   await expect(home.locator('.fh-song b')).not.toHaveText('');

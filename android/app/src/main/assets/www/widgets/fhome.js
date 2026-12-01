@@ -11,9 +11,9 @@ const SYS = ['cpu', 'ram', 'gpu', 'net'];
 W.fhome = {
   bare: true, needs: ['tick', 'state', 'weather', 'fast'],
   create(box) {
-    const date = h('div', 'fh-lbl'), time = h('div', 'fh-time');
+    const wday = h('b'), dmon = h('span'), date = h('div', 'fh-date', wday, dmon), time = h('div', 'fh-time');
     const pc = h('span', 'fh-pill'), cpuP = h('span', 'fh-pill'), ramP = h('span', 'fh-pill');
-    const head = h('div', 'fh-head', h('div', null, date, time), h('div', 'fh-pills', pc, cpuP, ramP));
+    const head = h('div', 'fh-head', h('div', 'fh-clock', time, date), h('div', 'fh-pills', pc, cpuP, ramP));
     // now playing (tap: the screen of what is playing)
     const art = h('img', 'fh-art'); art.alt = '';
     art.onerror = () => art.removeAttribute('src');
@@ -63,7 +63,7 @@ W.fhome = {
       update(kind) {
         if (kind === 'tick') {
           const d = new Date();
-          date.textContent = d.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+          wday.textContent = d.toLocaleDateString(LOCALE, { weekday: 'long' }); dmon.textContent = d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
           time.replaceChildren(two(d.getHours()), h('span', 'fh-colon', ':'), two(d.getMinutes()));
           pc.replaceChildren(h('i', 'fh-dot' + (online === false ? ' off' : '')), online === false ? 'PC desligado' : 'PC online');
           drawMeet(); drawMedia();
