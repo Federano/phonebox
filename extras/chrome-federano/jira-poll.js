@@ -84,7 +84,7 @@ async function pollJira() {
     report = { ok: false, site, error: e.status === 401 || e.status === 403 ? 'login' : 'erro' };
   }
   try {
-    await fetch(`${AGENT}/jira/report`, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) });
+    await fetch(`${AGENT}/jira/report`, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(report) });
   } catch (_) {}
 }
 

@@ -240,7 +240,16 @@ app.Use(async (ctx, next) =>
         // that one endpoint takes a chrome-extension:// origin, and it only stores a video id and a time.
         var extensionReport = ctx.Request.Method == "POST" && (ctx.Request.Path == "/api/browser/youtube" || ctx.Request.Path == "/api/mirror/push" || ctx.Request.Path == "/api/mirror/start" || ctx.Request.Path == "/api/meet/state" || ctx.Request.Path == "/api/jira/report")
             && origin.StartsWith("chrome-extension://", StringComparison.Ordinal) && (host == "127.0.0.1" || host == "localhost");
-        if (extensionReport) { await next(); return; }
+        // Federano: the extension sends the Jira cases as JSON, so Chrome may ask first (CORS preflight): allow only that
+        if (ctx.Request.Method == "OPTIONS" && ctx.Request.Path == "/api/jira/report" && origin.StartsWith("chrome-extension://", StringComparison.Ordinal) && (host == "127.0.0.1" || host == "localhost"))
+        {
+            ctx.Response.Headers.AccessControlAllowOrigin = origin;
+            ctx.Response.Headers.AccessControlAllowMethods = "POST";
+            ctx.Response.Headers.AccessControlAllowHeaders = "content-type";
+            ctx.Response.StatusCode = StatusCodes.Status204NoContent;
+            return;
+        }
+        if (extensionReport) { if (ctx.Request.Path == "/api/jira/report") ctx.Response.Headers.AccessControlAllowOrigin = origin; await next(); return; }
         if ((host != "127.0.0.1" && host != "localhost") || (origin != "" && !SameOrigins.Contains(origin))
             || (!spotifyCallback && BrowserGuard.IsForeign(ctx.Request.Headers["Sec-Fetch-Site"], ctx.Request.Headers["Sec-Fetch-Mode"], ctx.Request.Method, ctx.Request.Path)))
         {
