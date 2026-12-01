@@ -12,7 +12,7 @@ public sealed partial class JiraHub
     private long _at;
     private readonly List<JsonObject> _events = [];
 
-    [GeneratedRegex(@"^https://[a-z0-9-]+\.atlassian\.net$")] private static partial Regex SiteRx();
+    [GeneratedRegex(@"^https://([a-z0-9-]+\.atlassian\.net|jira\.polibrasnet\.com\.br)$")] private static partial Regex SiteRx();
     [GeneratedRegex(@"^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$")] private static partial Regex KeyRx();
     public static bool ValidSite(string? s) => s is not null && SiteRx().IsMatch(s);
     public static bool ValidKey(string? k) => k is not null && KeyRx().IsMatch(k);

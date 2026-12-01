@@ -150,7 +150,7 @@ W.jira = {
       daily.hidden = filter !== 'today' || !today.length;
       sync.replaceChildren(h('i', data?.stale || data?.error ? 'off' : ''), data?.at ? `Jira · atualizado às ${hm(data.at)} · próxima às ${hm(data.at + 300000)}` : 'Jira');
       note.textContent = !data ? 'Carregando…'
-        : data.error === 'none' ? 'Abra o Jira uma vez no Chrome do trabalho (com a extensão do Federano 0.8) para o Federano reconhecer o endereço.'
+        : data.error === 'none' ? 'Aguardando a primeira leitura do Jira (até 5 minutos). Se demorar, abra um chamado no Chrome do trabalho com a extensão do Federano 0.8.1.'
         : data.error === 'login' ? 'O Jira pediu login: entre no Jira no Chrome do trabalho.'
         : data.stale ? 'Sem notícias do Jira há mais de 10 minutos: o Chrome do trabalho está aberto?' : '';
       note.hidden = !note.textContent;

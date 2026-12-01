@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Federano",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Ajuda o Federano (no seu PC) a espelhar no tablet o vídeo que está tocando, abrir vídeos do YouTube no tablet e controlar o Google Meet pelo tablet e mostrar no tablet os seus chamados do Jira (só leitura).",
   "permissions": [
     "tabCapture",
@@ -12,7 +12,8 @@
   ],
   "host_permissions": [
     "http://127.0.0.1:8775/*",
-    "https://*.atlassian.net/*"
+    "https://*.atlassian.net/*",
+    "https://jira.polibrasnet.com.br/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -51,7 +52,8 @@
     },
     {
       "matches": [
-        "https://*.atlassian.net/*"
+        "https://*.atlassian.net/*",
+        "https://jira.polibrasnet.com.br/*"
       ],
       "js": [
         "jira.js"

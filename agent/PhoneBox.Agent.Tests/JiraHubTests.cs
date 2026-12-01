@@ -35,6 +35,7 @@ public class JiraHubTests
 
     [Theory]
     [InlineData("https://polibras.atlassian.net", true)]
+    [InlineData("https://jira.polibrasnet.com.br", true)]
     [InlineData("https://evil.com", false)]
     [InlineData("https://x.atlassian.net.evil.com", false)]
     public void OnlyJiraCloudSites(string s, bool ok) => Assert.Equal(ok, JiraHub.ValidSite(s));

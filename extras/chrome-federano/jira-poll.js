@@ -6,23 +6,38 @@ const JIRA_FIELDS = 'summary,status,priority,updated,reporter';
 
 const jiraSite = async () => (await chrome.storage.local.get('jiraSite')).jiraSite || null;
 
-// Atlassian's rich text (ADF) -> plain text, for the alert's excerpt
+// Jira Cloud (*.atlassian.net) or your company's own Jira server (jira.polibrasnet.com.br): the REST API v2 is on both
+const JIRA_SITE_RX = /^https:\/\/([a-z0-9-]+\.atlassian\.net|jira\.polibrasnet\.com\.br)$/;
+// a person on Cloud (accountId) or on a server (key / name)
+const who = (u) => u?.accountId || u?.key || u?.name || '';
+
+// Atlassian's rich text (ADF, Cloud v3) -> plain text, for the alert's excerpt (v2 already gives text)
 const adfText = (n) => !n ? '' : typeof n === 'string' ? n : n.text || (Array.isArray(n.content) ? n.content.map(adfText).join(n.type === 'doc' ? ' ' : '') : '');
 
+// a read straight from here; if the Jira refuses it (its login cookie only goes with its own pages), the same read
+// is made by an open Jira tab (jira.js), as the page itself
 async function jget(site, path) {
   const r = await fetch(site + path, { credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' } });
-  if (!r.ok) throw Object.assign(new Error('jira ' + r.status), { status: r.status });
-  return r.json();
+  if (r.ok) return r.json();
+  if (r.status === 401 || r.status === 403) {
+    const [tab] = await chrome.tabs.query({ url: site + '/*' }).catch(() => []);
+    if (tab) {
+      const a = await chrome.tabs.sendMessage(tab.id, { type: 'federano-jira-get', path }).catch(() => null);
+      if (a && a.ok) return a.json;
+      if (a) throw Object.assign(new Error('jira ' + a.status), { status: a.status });
+    }
+  }
+  throw Object.assign(new Error('jira ' + r.status), { status: r.status });
 }
 async function search(site, jql) {
   const q = `jql=${encodeURIComponent(jql)}&fields=${JIRA_FIELDS}&maxResults=50`;
   try { return (await jget(site, `/rest/api/3/search/jql?${q}`)).issues || []; }
-  catch (e) { if (e.status === 401 || e.status === 403) throw e; return (await jget(site, `/rest/api/2/search?${q}`)).issues || []; }
+  catch (_) { return (await jget(site, `/rest/api/2/search?${q}`)).issues || []; }   // servers (and the relay) only have v2
 }
 const slim = (i) => ({
   key: i.key, title: i.fields?.summary || '', status: i.fields?.status?.name || '',
   cat: i.fields?.status?.statusCategory?.key || '', pri: i.fields?.priority?.name || '',
-  updated: i.fields?.updated || '', reporter: i.fields?.reporter?.accountId || '', client: i.fields?.reporter?.displayName || '',
+  updated: i.fields?.updated || '', reporter: who(i.fields?.reporter), client: i.fields?.reporter?.displayName || '',
 });
 const day = () => { const d = new Date(); return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -31,7 +46,7 @@ async function pollJira() {
   if (!site) return;
   let report;
   try {
-    const me = await jget(site, '/rest/api/3/myself');
+    const me = await jget(site, '/rest/api/2/myself');
     const open = (await search(site, 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC')).map(slim);
     let today = [];
     try { today = (await search(site, `issuekey in updatedBy(currentUser(), "${day()}") ORDER BY updated DESC`)).map(slim); }
@@ -47,11 +62,14 @@ async function pollJira() {
       const ev = { id: t.key + '|' + t.updated, key: t.key, title: t.title, at: t.updated, kind: 'update', who: 'team', text: 'Chamado atualizado' };
       if (!was) { ev.kind = 'new'; ev.text = `Novo chamado de ${t.client || 'cliente'}`; ev.who = 'client'; }
       try {
-        const c = (await jget(site, `/rest/api/3/issue/${encodeURIComponent(t.key)}/comment?orderBy=-created&maxResults=1&expand=properties`)).comments?.[0];
+        // the newest comment: ask how many there are, then for the last one (works on Cloud and on servers)
+        const base = `/rest/api/2/issue/${encodeURIComponent(t.key)}/comment`;
+        const total = (await jget(site, `${base}?maxResults=0`)).total || 0;
+        const c = total ? (await jget(site, `${base}?startAt=${total - 1}&maxResults=1&expand=properties`)).comments?.[0] : null;
         if (c && Math.abs(Date.parse(c.updated || c.created) - Date.parse(t.updated)) < 120000) {
           const internal = (c.properties || []).some((p) => p.key === 'sd.public.comment' && p.value?.internal === true) || c.jsdPublic === false;
           ev.kind = internal ? 'private' : 'comment';
-          ev.who = c.author?.accountId === me.accountId ? 'mine' : c.author?.accountId === t.reporter ? 'client' : 'team';
+          ev.who = who(c.author) === who(me) ? 'mine' : who(c.author) === t.reporter ? 'client' : 'team';
           ev.by = c.author?.displayName || '';
           ev.text = adfText(c.body).replace(/\s+/g, ' ').trim().slice(0, 240);
         } else if (was && was.s !== t.status) { ev.kind = 'status'; ev.text = `Status: ${was.s} → ${t.status}`; }
@@ -80,7 +98,7 @@ function addToDaily(tab) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender) => {
-  if (msg?.type !== 'federano-jira-site' || !/^https:\/\/[a-z0-9-]+\.atlassian\.net$/.test(msg.site || '')) return false;
+  if (msg?.type !== 'federano-jira-site' || !JIRA_SITE_RX.test(msg.site || '')) return false;
   jiraSite().then((had) => { if (had !== msg.site) chrome.storage.local.set({ jiraSite: msg.site, jiraSeen: null }).then(pollJira); });
   if (msg.daily && sender.tab) addToDaily(sender.tab);
   return false;
