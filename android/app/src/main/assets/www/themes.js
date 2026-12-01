@@ -116,8 +116,17 @@ function drawPins() {
     const b = railBtn('pin', p.title || p.id, () => gotoPageRef(p.id), pageIcon(p)); b.dataset.page = p.id; return b;
   }));
 }
+// the Temas button can leave the rail (kept on this tablet); Temas stays in Ajustes
+const themesOn = () => { try { return localStorage.getItem('federano.railThemes') !== '0'; } catch (_) { return true; } };
 function openPins() {
   const list = h('div', 'th-list f-pin-list');
+  {
+    const on = themesOn();
+    const ic = h('i', 'f-pin-ic'); ic.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO.themes}</svg>`;
+    const row = h('button', 'f-pin' + (on ? ' on' : ''), ic, h('b', null, 'Temas'), h('span', null, on ? 'Na barra ✓' : 'Adicionar'));
+    row.onclick = () => { haptic(); try { localStorage.setItem('federano.railThemes', on ? '0' : '1'); } catch (_) {} box.remove(); openPins(); };
+    list.append(row);
+  }
   for (const p of pages) {
     const on = pins.includes(p.id);
     const ic = h('i', 'f-pin-ic'); ic.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${pageIcon(p)}</svg>`;
@@ -163,7 +172,7 @@ setInterval(() => {
   if (document.body.dataset.ftheme !== '01') return;
   ITEMS.forEach(([ico, , at], i) => {
     const b = fixed[i], n = at();
-    b.hidden = (ico === 'meet' || ico === 'jira') && n < 0;
+    b.hidden = ((ico === 'meet' || ico === 'jira') && n < 0) || (ico === 'themes' && !themesOn());
     b.classList.toggle('on', n >= 0 && n === curPage);
   });
   for (const b of pinBox.children) b.classList.toggle('on', pages[curPage]?.id === b.dataset.page);
