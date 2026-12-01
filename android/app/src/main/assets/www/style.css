@@ -2199,3 +2199,26 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 .w-jira .jr-proj { font: 700 max(10px, 1cqw) ui-monospace, "Roboto Mono", monospace; padding: .35cqw 1.1cqw; border-radius: 999px; border: 1px solid var(--line); color: var(--fm); background: transparent; }
 .w-jira .jr-proj.on { color: #fff; border-color: #ff2a4f; background: rgba(255, 42, 79, .16); }
 .w-jira .jr-proj + .jr-tl { margin-left: 1cqw; }
+
+/* JIRA animations (approved preview, 01/12): the sliding tab, rows in cascade, the tag hop, the updated case's shine,
+   the counter bump and the read ping */
+.w-jira .jr-filters { position: relative; }
+.w-jira .jr-pill { position: absolute; border-radius: 999px; background: rgba(255, 42, 79, .18); border: 1px solid #ff2a4f; box-shadow: 0 0 1.4cqw rgba(255, 42, 79, .3); transition: left .45s cubic-bezier(.3, 1.3, .45, 1), width .45s cubic-bezier(.3, 1.3, .45, 1), top .3s; pointer-events: none; }
+.w-jira .jr-f { position: relative; z-index: 1; transition: color .3s, border-color .3s, transform .15s; }
+.w-jira .jr-f.on { background: transparent; border-color: transparent; box-shadow: none; }
+.w-jira .jr-f:active, .w-jira .jr-tag2:active, .w-jira .jr-daily:active { transform: scale(.95); }
+.w-jira .jr-r.enter { animation: jr-enter .45s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(var(--i) * 45ms); }
+@keyframes jr-enter { from { opacity: 0; transform: translateY(1.6cqw); } to { opacity: 1; transform: none; } }
+.w-jira .jr-r.new { position: relative; overflow: hidden; }
+.w-jira .jr-r.new::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 42, 79, .22) 50%, transparent 70%); transform: translateX(-100%); animation: jr-sweep 1.4s ease-out 1; pointer-events: none; }
+@keyframes jr-sweep { to { transform: translateX(100%); } }
+.w-jira .jr-r.new .jr-key::before { animation: jr-breathe 1.6s ease-in-out infinite; }
+@keyframes jr-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 42, 79, .6); } 50% { box-shadow: 0 0 0 .6cqw rgba(255, 42, 79, 0); transform: scale(1.25); } }
+.w-jira .jr-tag2.pop { animation: jr-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes jr-pop { 40% { transform: scale(1.15); } }
+.w-jira .jr-stats b { display: inline-block; }
+.w-jira .jr-stats b.bump { animation: jr-bump .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes jr-bump { 40% { transform: scale(1.35); color: #fff; } }
+.w-jira .jr-sync.bump i { animation: jr-ping 1s ease-out; }
+@keyframes jr-ping { 0% { box-shadow: 0 0 0 0 rgba(142, 224, 168, .8); } 100% { box-shadow: 0 0 0 1.2cqw rgba(142, 224, 168, 0); } }
+@media (prefers-reduced-motion: reduce) { .w-jira .jr-r.enter, .w-jira .jr-r.new::after, .w-jira .jr-r.new .jr-key::before, .w-jira .jr-tag2.pop, .w-jira .jr-stats b.bump, .w-jira .jr-sync.bump i { animation: none; } .w-jira .jr-pill { transition: none; } }

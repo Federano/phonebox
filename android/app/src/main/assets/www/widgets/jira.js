@@ -168,7 +168,8 @@ W.jira = {
     const search = h('div', 'jr-search', lupa, input);
     lupa.onclick = () => { haptic(); const open = !search.classList.contains('open'); search.classList.toggle('open', open); if (open) input.focus(); else { input.value = ''; q = ''; draw(); } };
     input.oninput = () => { q = input.value; draw(); };
-    const filters = h('div', 'jr-filters', fb('all', 'TODOS'), fb('wait', 'AGUARDANDO CLIENTE'), fb('today', 'MEET DO DIA'), fb('done', 'FINALIZADOS'), fb('handled', 'TRATADOS'), search, daily);
+    const pill = h('div', 'jr-pill');
+    const filters = h('div', 'jr-filters', pill, fb('all', 'TODOS'), fb('wait', 'AGUARDANDO CLIENTE'), fb('today', 'MEET DO DIA'), fb('done', 'FINALIZADOS'), fb('handled', 'TRATADOS'), search, daily);
     const tags = h('div', 'jr-tags');
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
     box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'JIRA'), stats), sync), filters, tags, note, list);
@@ -181,6 +182,9 @@ W.jira = {
       r.onclick = () => openCase(t.key);
       return r;
     };
+    let lastView = '', lastAt = 0, lastNew = -1, popTag = '';
+    const movePill = () => { const b = filters.querySelector('.jr-f.on'); if (!b) return; pill.style.left = b.offsetLeft + 'px'; pill.style.top = b.offsetTop + 'px'; pill.style.width = b.offsetWidth + 'px'; pill.style.height = b.offsetHeight + 'px'; };
+    const bump = (el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
     function draw() {
       if (!box.isConnected && box.dataset.drawn) { subs.delete(draw); return; }
       box.dataset.drawn = '1';
@@ -190,11 +194,15 @@ W.jira = {
       colors = tagColors([...all, ...today, ...handled].map((t) => t.status || ''));
       const nNew = open.filter(isNew).length, nWait = open.filter(waiting).length;
       stats.innerHTML = `<div><b>${open.length}</b><span>Em aberto</span></div><div class="wt"><b>${nWait}</b><span>Aguardando cliente</span></div><div class="hot"><b>${nNew}</b><span>Com novidade</span></div>`;
+      if (lastNew >= 0 && nNew > lastNew) bump(stats.querySelector('.hot b'));   // 4. the "com novidade" counter jumps
+      lastNew = nNew;
       const done = [...all.filter(finished), ...handled.filter((t) => finished(t) && !all.some((o) => o.key === t.key))];
       const counts = { today: today.length, done: done.length, handled: handled.length };
       filters.querySelectorAll('.jr-f').forEach((b) => { b.classList.toggle('on', b.dataset.f === filter); b.querySelector('b').textContent = counts[b.dataset.f] || ''; });
       daily.hidden = filter !== 'today' || !today.length;
       sync.replaceChildren(h('i', data?.stale || data?.error ? 'off' : ''), data?.at ? `Jira · Atualizado às ${hm(data.at)} · Na hora pelo Gmail` : 'Jira');
+      if (data?.at && lastAt && data.at !== lastAt) bump(sync);   // 5. the green dot pings after a new Jira read
+      lastAt = data?.at || 0;
       note.textContent = !data ? 'Carregando…'
         : data.error === 'none' ? 'Aguardando a primeira leitura do Jira. Se demorar, abra um chamado no Chrome do trabalho com a extensão do Federano.'
         : data.error === 'login' ? 'O Jira pediu login: entre no Jira no Chrome do trabalho.'
@@ -211,12 +219,17 @@ W.jira = {
       tags.replaceChildren(...(filter === 'done' ? [pj('SUP'), pj('OP')] : []), h('span', 'jr-tl', 'Tags'), ...Object.keys(per).sort().map((s) => {
         const b = h('button', 'jr-tag2' + (tagSel.has(s) ? ' on' : ''), s, h('i', null, String(per[s])));
         b.style.color = colors[s] || ''; b.setAttribute('aria-pressed', String(tagSel.has(s)));
-        b.onclick = () => { haptic(); tagSel.has(s) ? tagSel.delete(s) : tagSel.add(s); draw(); };
+        if (s === popTag) { b.classList.add('pop'); popTag = ''; }   // 3. the tapped tag hops
+        b.onclick = () => { haptic(); tagSel.has(s) ? tagSel.delete(s) : tagSel.add(s); popTag = s; draw(); };
         return b;
       }), ...(tagSel.size ? [Object.assign(h('button', 'jr-clear', 'limpar'), { onclick: () => { haptic(); tagSel.clear(); draw(); } })] : []));
       const needle = q.trim().toLowerCase();
       const shown = base.filter((t) => (!tagSel.size || tagSel.has(t.status)) && (!needle || `${t.key} ${t.title} ${t.client}`.toLowerCase().includes(needle)));
       list.replaceChildren(...shown.map((t) => row(t, filter === 'today' || filter === 'handled' || filter === 'done', needle)));
+      const view = [filter, [...tagSel].join(','), needle, proj].join('|');
+      if (view !== lastView) [...list.children].slice(0, 14).forEach((el, i) => { el.style.setProperty('--i', i); el.classList.add('enter'); });
+      lastView = view;
+      requestAnimationFrame(movePill);
       list.querySelector('.focus')?.scrollIntoView({ block: 'nearest' });
       if (data && !data.error && !shown.length) list.append(h('div', 'jr-empty', needle ? `Nenhum chamado com “${q}”.` : tagSel.size ? 'Nenhum chamado com essas tags.' : filter === 'today' ? 'Nenhum chamado mexido hoje.' : filter === 'done' ? 'Nenhum chamado finalizado na lista (ela chega na próxima leitura do Jira).' : filter === 'handled' ? 'A lista de tratados chega na próxima leitura do Jira (até 5 minutos).' : 'Nada aqui.'));
     }
