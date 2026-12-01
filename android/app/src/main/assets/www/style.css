@@ -2099,8 +2099,8 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 .w-jira .jr-sync i { width: .7cqw; height: .7cqw; min-width: 7px; min-height: 7px; border-radius: 50%; background: #8ee0a8; }
 .w-jira .jr-sync i.off { background: #ffb547; }
 .w-jira .jr-filters { display: flex; gap: .8cqw; flex-wrap: wrap; }
-.w-jira .jr-f, .w-jira .jr-daily { background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: .6cqw 1.4cqw; font-size: max(12px, 1.15cqw); color: var(--fm); }
-.w-jira .jr-f.on { color: #f4f4f6; border-color: rgba(255, 255, 255, .35); }
+.w-jira .jr-f, .w-jira .jr-daily { background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; padding: .6cqw 1.4cqw; font-size: max(12px, 1.15cqw); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: #e4e4ea; }
+.w-jira .jr-f.on { color: #fff; border-color: #ff2a4f; background: rgba(255, 42, 79, .18); box-shadow: 0 0 0 1px rgba(255, 42, 79, .25); }
 .w-jira .jr-f b { color: #ff2a4f; font-weight: 700; margin-left: .4cqw; }
 .w-jira .jr-f[data-f="today"] b { color: #8ee0a8; }
 .w-jira .jr-daily { margin-left: auto; color: #fff; border-color: #ff2a4f; background: rgba(255, 42, 79, .14); }
@@ -2134,7 +2134,7 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 .w-jira .jr-filters .jr-search { margin-left: auto; }
 .w-jira .jr-tags { display: flex; gap: .7cqw; flex-wrap: wrap; align-items: center; }
 .w-jira .jr-tl { font: 400 max(9px, .95cqw) ui-monospace, "Roboto Mono", monospace; letter-spacing: .18em; color: var(--fm); text-transform: uppercase; margin-right: .4cqw; }
-.w-jira .jr-tag2 { font: 600 max(9px, .95cqw) ui-monospace, "Roboto Mono", monospace; letter-spacing: .04em; text-transform: uppercase; padding: .35cqw 1cqw; border-radius: 999px; border: 1px solid currentColor; background: transparent; opacity: .55; transition: opacity .2s, background .2s; white-space: nowrap; }
+.w-jira .jr-tag2 { font: 600 max(9px, .95cqw) ui-monospace, "Roboto Mono", monospace; letter-spacing: .04em; text-transform: uppercase; padding: .35cqw 1cqw; border-radius: 999px; border: 1px solid currentColor; background: transparent; opacity: .85; transition: opacity .2s, background .2s; white-space: nowrap; }
 .w-jira .jr-tag2.on { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
 .w-jira .jr-tag2 i { font-style: normal; opacity: .7; margin-left: .4cqw; }
 .w-jira .jr-clear { font-size: max(11px, 1cqw); color: var(--fm); background: none; text-decoration: underline; }
