@@ -15,7 +15,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const ago = (t) => { const m = Math.round((Date.now() - Date.parse(t)) / 60000); return !(m >= 0) ? '' : m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
-const waiting = (t) => /aguard|cliente|waiting|customer/i.test(t.status || '');
+const waiting = (t) => /aguardando (o )?cliente|waiting for (the )?customer/i.test(t.status || '');
 const stCls = (t) => t.cat === 'done' ? 'done' : waiting(t) ? 'wait' : t.cat === 'indeterminate' ? 'prog' : 'open';
 const hot = (p) => /cr[ií]tic|highest|alt|high|urgent/i.test(p || '');
 
