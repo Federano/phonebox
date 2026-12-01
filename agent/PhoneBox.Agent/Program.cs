@@ -602,13 +602,13 @@ app.MapGet("/api/google/state", (GoogleCalendar google) => Results.Json(new { co
 app.MapPost("/api/google/disconnect", (GoogleCalendar google) => { google.Disconnect(); return Results.Json(new { ok = true }); });
 app.MapPost("/api/meet/press/{cmd}", (string cmd, MeetHub meet) =>
     meet.Press(cmd) ? Results.Json(new { ok = true }) : Results.Json(new { ok = false, error = "Nenhuma chamada do Meet aberta no Chrome do PC." }));
-app.MapPost("/api/meet/open", (string? url, string? account, ILogger<Program> log) =>
+app.MapPost("/api/meet/open", (string? url, string? account, ConfigStore cfg, ILogger<Program> log) =>
 {
     if (!MeetHub.ValidRoom(url)) return Results.BadRequest(new { ok = false, error = "Endereço do Meet inválido" });
     // the Google account to join with (the work one): Meet picks it with authuser
     if (!string.IsNullOrWhiteSpace(account) && !MeetHub.ValidAccount(account)) return Results.BadRequest(new { ok = false, error = "Conta do Google inválida" });
     var open = string.IsNullOrWhiteSpace(account) ? url! : url + "?authuser=" + Uri.EscapeDataString(account.Trim());
-    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(open) { UseShellExecute = true }); }
+    try { WorkBrowser.Open(open, cfg.Get().Federano.WorkChromeProfile); }
     catch (Exception ex) { log.LogWarning("meet: could not open {Url}: {Msg}", url, ex.Message); return Results.Json(new { ok = false, error = "Não consegui abrir o navegador do PC." }); }
     log.LogInformation("meet: opened a room from the tablet");
     return Results.Json(new { ok = true });

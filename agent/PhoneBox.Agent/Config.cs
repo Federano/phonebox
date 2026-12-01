@@ -211,6 +211,8 @@ public sealed class FederanoConfig
     public bool WakeWord { get; set; }
     /// <summary>Wake word: recognize on the tablet only (Android 12+ on-device recognizer), nothing sent to Google.</summary>
     public bool WakeOffline { get; set; } = true;
+    /// <summary>The work Chrome profile folder ("Profile 2"): Meet rooms and Jira cases open there. Empty = the default browser.</summary>
+    public string? WorkChromeProfile { get; set; }
 }
 
 public sealed class LanConfig
