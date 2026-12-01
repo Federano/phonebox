@@ -75,6 +75,18 @@ async function load() {
 setInterval(load, 10000);   // the PC is on the cable: asking often costs nothing, and an update shows at once
 setTimeout(load, 3000);
 
+// for the Início: the cases, news, colours, and a tap that opens one here (marked) and on the PC
+let focusKey = null, focusTimer = 0;
+export const jiraData = () => data;
+export const jiraIsNew = (t) => isNew(t);
+export const jiraColors = (list) => tagColors(list.map((t) => t.status || ''));
+export const onJira = (f) => { subs.add(f); load(); };
+export const openChamados = () => { const p = jiraPage(); if (p) gotoSkillPage(p.id); };
+export function focusCase(key) {
+  focusKey = key; clearTimeout(focusTimer); focusTimer = setTimeout(() => { focusKey = null; subs.forEach((f) => f()); }, 8000);
+  const p = jiraPage(); if (p) gotoSkillPage(p.id);
+  openCase(key);
+}
 const openCase = async (key) => {
   haptic();
   const t = (data?.open || []).find((x) => x.key === key); if (t) markRead(t);
@@ -145,7 +157,7 @@ W.jira = {
     box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'Chamados'), stats), sync), filters, note, list);
     let colors = {};
     const row = (t, today) => {
-      const r = h('button', 'jr-r' + (!today && isNew(t) ? ' new' : ''));
+      const r = h('button', 'jr-r' + (!today && isNew(t) ? ' new' : '') + (t.key === focusKey ? ' focus' : ''));
       const sub = today ? `${esc(t.client)} · ${t.cat === 'done' ? 'encerrado' : 'atualizado'} às ${hm(t.updated)}` : `${esc(t.client)} · atualizado ${ago(t.updated)}`;
       r.innerHTML = `<div class="jr-key">${esc(t.key)}</div><div class="jr-ttl"><b>${esc(t.title)}</b><span>${sub}</span></div><div class="jr-st ${stCls(t)}" style="color:${colors[t.status] || ''}">${esc(t.status)}</div><div class="jr-pri">Prioridade<b class="${hot(t.pri) ? 'hi' : ''}">${esc(t.pri || '—')}</b></div>`;
       r.onclick = () => openCase(t.key);
@@ -154,6 +166,7 @@ W.jira = {
     function draw() {
       if (!box.isConnected && box.dataset.drawn) { subs.delete(draw); return; }
       box.dataset.drawn = '1';
+      if (focusKey) filter = 'all';   // a case tapped on the Início: show it among all
       const open = data?.open || [], today = data?.today || [];
       colors = tagColors([...open, ...today].map((t) => t.status || ''));
       const nNew = open.filter(isNew).length, nWait = open.filter(waiting).length;
@@ -171,6 +184,7 @@ W.jira = {
       note.hidden = !note.textContent;
       const shown = filter === 'today' ? today : open.filter((t) => filter === 'all' || (filter === 'new' ? isNew(t) : waiting(t)));
       list.replaceChildren(...shown.map((t) => row(t, filter === 'today')));
+      list.querySelector('.focus')?.scrollIntoView({ block: 'nearest' });
       if (data && !data.error && !shown.length) list.append(h('div', 'jr-empty', filter === 'today' ? 'Nenhum chamado atualizado hoje.' : 'Nada aqui.'));
     }
     subs.add(draw); draw(); load();
