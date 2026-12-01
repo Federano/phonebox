@@ -25,8 +25,71 @@
     return { tiles, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
   let grid = null, gridCtx = null;
-  // the call's videos drawn where they are on the page (each filling its tile, like Meet does)
+  // Federano Tema 01: everyone in the call as tiles (black, red accent), the camera where it is on, the initial and the
+  // name where it is off. Meet's participant tiles carry data-participant-id (the outermost one of each person).
+  const ICON_WORD = /^[a-z_]+$/;   // Material icon names inside the tile (mic_off, more_vert...)
+  function meetPeople() {
+    const seen = new Set(), out = [];
+    for (const el of document.querySelectorAll('[data-participant-id]')) {
+      const id = el.getAttribute('data-participant-id');
+      if (!id || seen.has(id) || el.parentElement?.closest('[data-participant-id]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width * r.height < 4000 || r.bottom < 0 || r.top > innerHeight) continue;
+      seen.add(id);
+      const v = [...el.querySelectorAll('video')].find((x) => x.readyState >= 2 && x.videoWidth && x.getBoundingClientRect().width > 40 && getComputedStyle(x).display !== 'none' && getComputedStyle(x).visibility !== 'hidden');
+      const text = (el.innerText || '').replace(/\b[a-z]+(?:_[a-z]+)+/g, '\n');   // drop Material icon names (mic_off...)
+      const name = text.split('\n').map((s) => s.trim()).filter((s) => s && !ICON_WORD.test(s) && s.length < 60).pop() || '';
+      out.push({ v, name, muted: /mic_off/.test(el.innerText || '') });
+    }
+    return out;
+  }
+  function themedFrame(people) {
+    const W = 1280, H = 800, gap = 14, pad = 18, n = people.length;
+    // the column count that gives the biggest 16:9 tiles, then the tiles fill their cells
+    let cols = 1, best = 0;
+    for (let c = 1; c <= n; c++) {
+      const r = Math.ceil(n / c), cw = (W - pad * 2 - gap * (c - 1)) / c, ch = (H - pad * 2 - gap * (r - 1)) / r;
+      const a = Math.min(cw, ch * 16 / 9) * Math.min(ch, cw * 9 / 16);
+      if (a > best) { best = a; cols = c; }
+    }
+    const rows = Math.ceil(n / cols);
+    const tw = (W - pad * 2 - gap * (cols - 1)) / cols, th = (H - pad * 2 - gap * (rows - 1)) / rows;
+    if (!grid || grid.width !== W || grid.height !== H) { grid = new OffscreenCanvas(W, H); gridCtx = grid.getContext('2d', { alpha: false }); }
+    const g = gridCtx;
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    people.forEach((p, i) => {
+      const row = Math.floor(i / cols), inRow = row === rows - 1 ? n - row * cols : cols;
+      const x = pad + (W - pad * 2 - (inRow * tw + gap * (inRow - 1))) / 2 + (i % cols) * (tw + gap), y = pad + row * (th + gap);
+      g.save(); g.beginPath(); g.roundRect(x, y, tw, th, 16); g.clip();
+      g.fillStyle = '#0b0b0e'; g.fillRect(x, y, tw, th);
+      if (p.v) {
+        const vw = p.v.videoWidth, vh = p.v.videoHeight, ar = tw / th;
+        let sw = vw, sh = vh; if (vw / vh > ar) sw = vh * ar; else sh = vw / ar;
+        g.drawImage(p.v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, x, y, tw, th);
+      } else {
+        const rad = Math.min(tw, th) * 0.2;
+        g.fillStyle = 'rgba(255, 42, 79, .16)'; g.beginPath(); g.arc(x + tw / 2, y + th / 2 - 10, rad * 1.35, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ff2a4f'; g.beginPath(); g.arc(x + tw / 2, y + th / 2 - 10, rad, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff'; g.font = `300 ${Math.round(rad)}px "Segoe UI", Roboto, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText((p.name.trim()[0] || '?').toUpperCase(), x + tw / 2, y + th / 2 - 8);
+      }
+      g.restore();
+      g.strokeStyle = 'rgba(255, 255, 255, .08)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x + .5, y + .5, tw - 1, th - 1, 16); g.stroke();
+      // the name, bottom left, on a dark band so it reads over a camera too
+      const fs = Math.max(14, Math.min(22, th / 14));
+      g.font = `400 ${fs}px "Segoe UI", Roboto, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      const label = (p.muted ? '🔇 ' : '') + p.name, lw = Math.min(tw - 24, g.measureText(label).width + 20);
+      g.fillStyle = 'rgba(0, 0, 0, .55)'; g.beginPath(); g.roundRect(x + 12, y + th - fs - 26, lw, fs + 14, 8); g.fill();
+      g.fillStyle = '#f4f4f6'; g.save(); g.beginPath(); g.rect(x + 12, y + th - fs - 26, lw - 10, fs + 14); g.clip();
+      g.fillText(label, x + 22, y + th - 19); g.restore();
+    });
+    return grid;
+  }
+  // the call's videos drawn where they are on the page (each filling its tile, like Meet does): the fallback when
+  // Meet's tiles cannot be found
   function meetFrame() {
+    const people = meetPeople();
+    if (people.length) return themedFrame(people);
     const m = meetTiles();
     if (!m) return null;
     const W = Math.round(m.w), H = Math.round(m.h);
@@ -83,6 +146,7 @@
 
   function report() {
     // A buffering player may temporarily have no decoded frame, but must still stop the lyric clock.
+    if (onMeet && !mainVideo(0)) { meetReport(); return; }
     const v = mainVideo(0);
     if (!v) { if (mirroring) stopMirror(); return; }
     const id = onYouTube ? youTubeId() : null;
@@ -113,6 +177,18 @@
     } catch (_) { stopMirror(); /* extension reloaded: this page's script is orphaned until the tab reloads */ }
   }
 
+  // Meet with no camera on: still a "video" for the PC (the tiles), so the tablet can show the call
+  function meetReport() {
+    if (!meetPeople().length) { if (mirroring) stopMirror(); return; }
+    try {
+      chrome.runtime.sendMessage({ type: 'federano-video', playing: true, rect: null }, (answer) => {
+        if (chrome.runtime.lastError || !answer) return;
+        if (answer.mirror && !mirroring) begin();
+        else if (!answer.mirror && mirroring) stopMirror();
+      });
+    } catch (_) { stopMirror(); }
+  }
+
   // where the video is in the page, as fractions (the tab capture crops its frames to it)
   function videoRect(v) {
     if (onMeet) { const m = meetTiles(); return m && innerWidth && innerHeight ? { fx: m.x / innerWidth, fy: m.y / innerHeight, fw: m.w / innerWidth, fh: m.h / innerHeight, ar: m.w / m.h } : null; }
@@ -134,6 +210,7 @@
   // the tablet accepted: the tab capture if Chrome allows it (Federano icon clicked on this tab), else the page draws
   function begin() {
     mirroring = true;
+    if (onMeet) { startMirror(); return; }   // the Meet is drawn by this page in the tablet's theme, not tab-captured
     try {
       chrome.runtime.sendMessage({ type: 'federano-mirror-start' }, (answer) => {
         if (chrome.runtime.lastError) { startMirror(); return; }
