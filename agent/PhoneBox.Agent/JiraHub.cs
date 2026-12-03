@@ -143,6 +143,19 @@ public sealed partial class JiraHub
         }
     }
 
+    /// <summary>Federano: the cases the tablet shows after its filters (keys it sends), opened in one Chrome tab group.
+    /// Only valid keys, at most 60, and only on the Jira site the extension reported.</summary>
+    public string[] ManyUrls(string? keys, string? name)
+    {
+        var group = string.IsNullOrWhiteSpace(name) || name.Length > 60 || name.Any(char.IsControl) ? "JIRA" : name.Trim();
+        var list = (keys ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(ValidKey).Distinct(StringComparer.Ordinal).Take(60).ToArray();
+        lock (_gate)
+        {
+            if (_last is null || _last["site"]?.ToString() is not { } site || !ValidSite(site)) return [];
+            return list.Select(key => $"{site}/browse/{key}#federano-tag={Uri.EscapeDataString(group)}").ToArray();
+        }
+    }
+
     /// <summary>The cases you worked on today (the Atualizados hoje tab), for the daily meeting.</summary>
     public string[] TodayKeys()
     {

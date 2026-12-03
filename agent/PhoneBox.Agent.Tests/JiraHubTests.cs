@@ -49,6 +49,17 @@ public class JiraHubTests
         finally { File.Delete(f); }
     }
 
+    [Fact]
+    public void ManyOpensOnlyValidKeysOnTheJiraSite()
+    {
+        var j = new JiraHub();
+        Assert.Empty(j.ManyUrls("SUP-1", "X"));                 // no Jira read yet: no site
+        j.Report(Rep(true), 1);
+        var urls = j.ManyUrls("SUP-1, bad key,OP-22,SUP-1,../x", "TODOS");
+        Assert.Equal(["https://polibras.atlassian.net/browse/SUP-1#federano-tag=TODOS", "https://polibras.atlassian.net/browse/OP-22#federano-tag=TODOS"], urls);
+        Assert.Equal(60, j.ManyUrls(string.Join(',', Enumerable.Range(1, 99).Select(i => $"SUP-{i}")), "X").Length);
+    }
+
     [Theory]
     [InlineData("https://polibras.atlassian.net", true)]
     [InlineData("https://jira.polibrasnet.com.br", true)]

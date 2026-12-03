@@ -655,6 +655,15 @@ app.MapPost("/api/jira/group", (string? tag, string? scope, string? project, Jir
     catch (Exception ex) { log.LogWarning("jira: could not open a tag group: {Msg}", ex.Message); return Results.Json(new { ok = false, error = "Não consegui abrir o navegador do PC." }); }
     return Results.Json(new { ok = true, count = urls.Length, group = tag });
 });
+// Federano: "abrir todos os filtrados": the cases the tablet lists right now, in one Chrome group named after the filter
+app.MapPost("/api/jira/many", (string? keys, string? name, JiraHub jira, ConfigStore cfg, ILogger<Program> log) =>
+{
+    var urls = jira.ManyUrls(keys, name);
+    if (urls.Length == 0) return Results.Json(new { ok = false, error = "Nenhum chamado para abrir." });
+    try { foreach (var url in urls) WorkBrowser.Open(url, cfg.Get().Federano.WorkChromeProfile); }
+    catch (Exception ex) { log.LogWarning("jira: could not open the filtered cases: {Msg}", ex.Message); return Results.Json(new { ok = false, error = "Não consegui abrir o navegador do PC." }); }
+    return Results.Json(new { ok = true, count = urls.Length });
+});
 // show the Meet tab on the tablet (the same mirroring as videos: the extension sends the tab's main video)
 app.MapPost("/api/meet/mirror", (MeetHub meet, MirrorCapture mirror) =>
 {

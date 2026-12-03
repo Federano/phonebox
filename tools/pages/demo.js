@@ -552,6 +552,7 @@
     }
     if (path === '/api/jira/open' && method === 'POST') return json({ ok: true });
     if (path === '/api/jira/daily' && method === 'POST') return json({ ok: true, count: 2 });
+    if (path === '/api/jira/many' && method === 'POST') return json({ ok: true, count: (q.get('keys') || '').split(',').filter(Boolean).length });
     // Federano: the tablet's page editor (the agent checks more: PC-only widgets, option values)
     if (path === '/api/panel/editable') return json({ pcId: 'demo-pc', pcOnly: ['command', 'html', 'shortcuts', 'button', 'image', 'camera', 'stack', 'ha'], editable: { clock: ['status', 'weather', 'date'], analog: ['seconds', 'numbers', 'zone', 'label'], note: ['title', 'text'], weather: [], lyrics: [] } });
     if (path.startsWith('/api/panel/page/') && method === 'POST') {

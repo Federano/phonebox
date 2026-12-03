@@ -25,10 +25,10 @@ async function preview(page, theme = '01') {
         window.fetch = async (input, options) => {
           const u = new URL(typeof input === 'string' ? input : input.url, location.href);
           if (u.pathname.endsWith('/api/jira')) return new Response(JSON.stringify(window.__jiraData), { headers: { 'Content-Type': 'application/json' } });
-          if (u.pathname.endsWith('/api/jira/group')) {
-            window.__groupCalls.push({ tag: u.searchParams.get('tag'), scope: u.searchParams.get('scope'), project: u.searchParams.get('project'), method: options.method });
+          if (u.pathname.endsWith('/api/jira/many')) {
+            window.__groupCalls.push({ keys: u.searchParams.get('keys'), name: u.searchParams.get('name'), method: options.method });
             if (window.__groupDelay) await new Promise((resolve) => { window.__finishGroup = resolve; });
-            return new Response(JSON.stringify(window.__groupResult || { ok: true, count: 2 }));
+            return new Response(JSON.stringify(window.__groupResult || { ok: true, count: u.searchParams.get('keys').split(',').length }));
           }
           return original(input, options);
         };
@@ -43,55 +43,39 @@ async function preview(page, theme = '01') {
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test('bar appears for a tag, collapses and opens all its cases in the named group', async ({ page }) => {
+test('a filter shows one button that opens exactly the filtered cases in a named group', async ({ page }) => {
   const { w, errors } = await preview(page);
   await expect(w.locator('.jr-groupbar')).toBeHidden();
-  await expect(w.locator('.jr-group-toggle')).toBeHidden();
   await w.locator('.jr-tag2', { hasText: 'AGUARDANDO PRODUTO' }).click();
   await expect(w.locator('.jr-r')).toHaveCount(2);
-  await expect(w.locator('.jr-group-open')).toHaveText('AGUARDANDO PRODUTO · 2 chamados');
-  await w.locator('.jr-group-close').click();
-  await expect(w.locator('.jr-groupbar')).toBeHidden();
-  await w.locator('.jr-group-toggle').click();
-  await expect(w.locator('.jr-groupbar')).toBeVisible();
-  await page.screenshot({ path: path.join(__dirname, '../previews/jira-tags/barra-tablet.png') });
+  await expect(w.locator('.jr-openall')).toHaveText('Abrir os 2 chamados no Chrome do trabalho');
+  await expect(w.locator('.jr-group-lbl')).toHaveText('2 chamados filtrados');
+  // a search narrows it further, and the button follows what is listed
   await w.locator('.jr-lupa').click();
   await w.locator('input[type=search]').fill('SUP-20');
-  await expect(w.locator('.jr-r')).toHaveCount(1);
-  await expect(w.locator('.jr-group-open')).toContainText('2 chamados');
-  await w.locator('.jr-group-open').click();
-  await expect(page.locator('#toast')).toContainText('grupo AGUARDANDO PRODUTO');
-  expect(await page.evaluate(() => window.__groupCalls)).toEqual([{ tag: 'AGUARDANDO PRODUTO', scope: 'all', project: '', method: 'POST' }]);
+  await expect(w.locator('.jr-openall')).toHaveText('Abrir o chamado no Chrome do trabalho');
+  await w.locator('.jr-openall').click();
+  await expect(page.locator('#toast')).toContainText('grupo "AGUARDANDO PRODUTO"');
+  expect(await page.evaluate(() => window.__groupCalls)).toEqual([{ keys: 'SUP-20', name: 'AGUARDANDO PRODUTO', method: 'POST' }]);
+  await w.locator('.jr-lupa').click();
   await w.locator('.jr-clear').click();
   await expect(w.locator('.jr-groupbar')).toBeHidden();
   expect(errors).toEqual([]);
-});
-
-test('selected tags have separate groups and switching tabs clears the bar', async ({ page }) => {
-  const { w } = await preview(page, '00');
-  await w.locator('.jr-tag2', { hasText: 'AGUARDANDO PRODUTO' }).click();
-  await w.locator('.jr-tag2', { hasText: 'AGUARDANDO MEET' }).click();
-  await expect(w.locator('.jr-group-open')).toHaveCount(2);
-  await w.locator('.jr-f[data-f=handled]').click();
-  await expect(w.locator('.jr-groupbar')).toBeHidden();
-  await w.locator('.jr-tag2', { hasText: 'AGUARDANDO MEET' }).click();
-  await w.locator('.jr-group-open').click();
-  expect(await page.evaluate(() => window.__groupCalls[0].scope)).toBe('handled');
 });
 
 test('pending opens cannot duplicate requests and errors permit a retry', async ({ page }) => {
   const { w } = await preview(page);
   await page.evaluate(() => { window.__groupDelay = true; window.__groupResult = { ok: false, error: 'Sem conexão com o PC.' }; });
   await w.locator('.jr-tag2', { hasText: 'AGUARDANDO PRODUTO' }).click();
-  await w.locator('.jr-group-open').click();
-  await expect(w.locator('.jr-group-open')).toBeDisabled();
+  await w.locator('.jr-openall').click();
+  await expect(w.locator('.jr-openall')).toBeDisabled();
   expect(await page.evaluate(() => window.__groupCalls.length)).toBe(1);
   await page.evaluate(() => window.__finishGroup());
-  await expect(w.locator('.jr-group-open')).toBeEnabled();
+  await expect(w.locator('.jr-openall')).toBeEnabled();
   await expect(page.locator('#toast')).toContainText('Sem conexão');
 });
 
-test('a tag that disappears on refresh removes its opening action', async ({ page }) => {
+test('a tag that disappears on refresh removes the button', async ({ page }) => {
   const { w } = await preview(page);
   await w.locator('.jr-tag2', { hasText: 'AGUARDANDO PRODUTO' }).click();
   await page.evaluate(async () => {
