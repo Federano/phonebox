@@ -50,6 +50,12 @@ test('a filter shows one button that opens exactly the filtered cases in a named
   await expect(w.locator('.jr-r')).toHaveCount(2);
   await expect(w.locator('.jr-openall')).toHaveText('Abrir os 2 chamados no Chrome do trabalho');
   await expect(w.locator('.jr-group-lbl')).toHaveText('2 chamados filtrados');
+  // it can be hidden, and comes back when the filter changes
+  await w.locator('.jr-group-hide').click();
+  await expect(w.locator('.jr-groupbar')).toBeHidden();
+  await w.locator('.jr-tag2', { hasText: 'AGUARDANDO MEET' }).click();
+  await expect(w.locator('.jr-groupbar')).toBeVisible();
+  await w.locator('.jr-tag2', { hasText: 'AGUARDANDO MEET' }).click();
   // a search narrows it further, and the button follows what is listed
   await w.locator('.jr-lupa').click();
   await w.locator('input[type=search]').fill('SUP-20');

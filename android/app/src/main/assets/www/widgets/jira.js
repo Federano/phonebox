@@ -173,7 +173,12 @@ W.jira = {
     const tags = h('div', 'jr-tags');
     let groupOpening = false;
     const openAll = h('button', 'jr-openall'), groupLbl = h('span', 'jr-group-lbl');
-    const groupbar = h('div', 'jr-groupbar', groupLbl, openAll); groupbar.hidden = true;
+    // the bar can be hidden; it comes back when the filter changes
+    const hideBar = h('button', 'jr-group-hide', '×'); hideBar.setAttribute('aria-label', 'Ocultar');
+    let hiddenFor = '';
+    hideBar.onclick = () => { haptic(); hiddenFor = barKey; draw(); };
+    let barKey = '';
+    const groupbar = h('div', 'jr-groupbar', groupLbl, h('div', 'jr-group-act', openAll, hideBar)); groupbar.hidden = true;
     groupbar.setAttribute('aria-label', 'Abrir os chamados filtrados');
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
     box.append(h('div', 'jr-head', h('div', 'jr-h', h('h1', null, 'JIRA'), stats), sync), filters, tags, groupbar, note, list);
@@ -231,7 +236,8 @@ W.jira = {
       const shown = base.filter((t) => (!tagSel.size || tagSel.has(t.status)) && (!needle || `${t.key} ${t.title} ${t.client}`.toLowerCase().includes(needle)));
       // "abrir todos os filtrados": when a tag, a search or SUP/OP narrows the list, one button opens exactly what is listed
       const narrowed = tagSel.size || needle || proj;
-      groupbar.hidden = !narrowed || !shown.length;
+      barKey = [filter, [...tagSel].join(','), needle, proj].join('|');
+      groupbar.hidden = !narrowed || !shown.length || hiddenFor === barKey;
       if (!groupbar.hidden) {
         const name = [...tagSel].join(' + ') || (needle ? `Busca: ${q.trim()}` : '') || proj || 'JIRA';
         const n = Math.min(60, shown.length);
