@@ -2259,3 +2259,9 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 .w-jira .jr-group-act { display: flex; align-items: center; gap: .8cqw; }
 .w-jira .jr-group-hide { width: max(30px, 3cqw); height: max(30px, 3cqw); border-radius: 50%; border: 1px solid rgba(255, 255, 255, .18); background: transparent; color: #c9c9cf; font-size: max(16px, 1.6cqw); line-height: 1; display: grid; place-items: center; }
 .w-jira .jr-group-hide:active { transform: scale(.92); }
+/* the arrow: up when open (tap folds), down when folded; folded, the bar keeps only its count */
+.w-jira .jr-group-hide svg { width: 55%; height: 55%; transform: rotate(180deg); transition: transform .3s cubic-bezier(.3, 1.3, .45, 1); }
+.w-jira .jr-groupbar.folded .jr-group-hide svg { transform: none; }
+.w-jira .jr-openall { transition: transform .15s, opacity .25s, max-width .35s ease; max-width: 60cqw; overflow: hidden; white-space: nowrap; }
+.w-jira .jr-groupbar.folded .jr-openall { max-width: 0; padding-inline: 0; opacity: 0; pointer-events: none; }
+.w-jira .jr-groupbar.folded { padding-block: .5cqw; }

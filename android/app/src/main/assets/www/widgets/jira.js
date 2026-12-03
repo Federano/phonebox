@@ -173,11 +173,11 @@ W.jira = {
     const tags = h('div', 'jr-tags');
     let groupOpening = false;
     const openAll = h('button', 'jr-openall'), groupLbl = h('span', 'jr-group-lbl');
-    // the bar can be hidden; it comes back when the filter changes
-    const hideBar = h('button', 'jr-group-hide', '×'); hideBar.setAttribute('aria-label', 'Ocultar');
-    let hiddenFor = '';
-    hideBar.onclick = () => { haptic(); hiddenFor = barKey; draw(); };
-    let barKey = '';
+    // an arrow folds the bar to just its count, and opens it again
+    const hideBar = h('button', 'jr-group-hide'); hideBar.setAttribute('aria-label', 'Recolher');
+    hideBar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    let folded = false;
+    hideBar.onclick = () => { haptic(); folded = !folded; draw(); };
     const groupbar = h('div', 'jr-groupbar', groupLbl, h('div', 'jr-group-act', openAll, hideBar)); groupbar.hidden = true;
     groupbar.setAttribute('aria-label', 'Abrir os chamados filtrados');
     const list = h('div', 'jr-list'), note = h('div', 'jr-note');
@@ -236,8 +236,9 @@ W.jira = {
       const shown = base.filter((t) => (!tagSel.size || tagSel.has(t.status)) && (!needle || `${t.key} ${t.title} ${t.client}`.toLowerCase().includes(needle)));
       // "abrir todos os filtrados": when a tag, a search or SUP/OP narrows the list, one button opens exactly what is listed
       const narrowed = tagSel.size || needle || proj;
-      barKey = [filter, [...tagSel].join(','), needle, proj].join('|');
-      groupbar.hidden = !narrowed || !shown.length || hiddenFor === barKey;
+      groupbar.hidden = !narrowed || !shown.length;
+      groupbar.classList.toggle('folded', folded);
+      hideBar.setAttribute('aria-label', folded ? 'Abrir' : 'Recolher'); hideBar.setAttribute('aria-expanded', String(!folded));
       if (!groupbar.hidden) {
         const name = [...tagSel].join(' + ') || (needle ? `Busca: ${q.trim()}` : '') || proj || 'JIRA';
         const n = Math.min(60, shown.length);
