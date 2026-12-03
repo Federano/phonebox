@@ -2237,3 +2237,14 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 /* long lists: rows off screen are not laid out or painted until they scroll in (keeps tab changes and refreshes smooth) */
 .w-jira .jr-r { content-visibility: auto; contain-intrinsic-size: auto 9cqw; }
 .fproc-row { content-visibility: auto; contain-intrinsic-size: auto 130px; }
+
+/* JIRA: rows never squeeze each other (the "new" rows clip their shine, which let the grid shrink them) */
+.w-jira .jr-list { grid-auto-rows: max-content; }
+/* the "open these in Chrome" bar, in Tema 01: one compact line, red pills with an icon, no boxed text */
+.w-jira .jr-groupbar { flex-wrap: nowrap; gap: .8cqw; padding: .6cqw 0; border-bottom: 0; }
+.w-jira .jr-groupbar .jr-group-detail { flex: none; min-width: 0; font: 400 max(10px, .95cqw) ui-monospace, "Roboto Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: #8a8a92; }
+.w-jira .jr-groupbar .jr-group-detail span { display: none; }
+.w-jira .jr-groupbar button, .w-jira .jr-group-toggle { border-radius: 999px; min-height: 0; padding: .55cqw 1.4cqw; font: 600 max(11px, 1.05cqw) "Segoe UI", Roboto, sans-serif; letter-spacing: .03em; }
+.w-jira .jr-groupbar .jr-group-open { color: #fff; border-color: #ff2a4f; background: rgba(255, 42, 79, .16); }
+.w-jira .jr-groupbar .jr-group-open::before { content: "↗ "; color: #ff2a4f; }
+.w-jira .jr-groupbar .jr-group-close, .w-jira .jr-group-toggle { color: #8a8a92; border-color: rgba(255, 255, 255, .18); margin-left: auto; }
