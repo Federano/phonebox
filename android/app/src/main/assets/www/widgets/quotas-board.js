@@ -56,11 +56,14 @@ function row(label, content, cls = '') {
   return h('div', `qb-line ${cls}`, h('span', null, label), h('b', null, content));
 }
 
+// the agent's window names, in Portuguese: "5-hour session", "Weekly · Opus", "3-day"...
+const ptLabel = (l) => !l ? '' : String(l).replace(/^5-hour session/, 'Sessão de 5 horas').replace(/^Weekly/, 'Semanal')
+  .replace(/^(\d+)-hour$/, (_, n) => `${n} horas`).replace(/^(\d+)-day$/, (_, n) => `${n} dias`);
 function windowCard(limit, kind, hero = false) {
   const known = value(limit?.percent) && limit.percent >= 0;
   const section = h('section', `qb-window${hero ? ' qb-window-hero' : ''}`);
   section.dataset.period = kind;
-  const label = limit?.label || (kind === 'short' ? 'Janela curta' : 'Janela longa');
+  const label = ptLabel(limit?.label) || (kind === 'short' ? 'Janela curta' : 'Janela longa');
   section.append(h('div', 'qb-label', label));
   if (hero) section.append(h('div', `qb-value${known ? '' : ' qb-value-empty'}`,
     known ? `${number(limit.percent)}%` : '—', h('small', null, known ? 'usado' : 'sem leitura')));
@@ -97,6 +100,14 @@ function providerCard(provider) {
   card.append(h('div', 'qb-provider-head', logo,
     h('div', null, h('h3', null, provider.name || NAMES[provider.id] || provider.id), h('p', null, description || 'Sem leitura disponível'))));
   const limits = (Array.isArray(provider.limits) ? provider.limits : []).filter((limit) => limit && typeof limit === 'object');
+  if (!limits.length && !provider.codex) {
+    card.classList.add('qb-card-empty');
+    card.append(h('p', 'qb-unavailable', 'Sem leitura de limites agora.'));
+    if (provider.extra) card.append(h('p', 'qb-extra', PT[provider.extra] || provider.extra));
+    if (provider.error) card.append(h('p', 'qb-error', PT[provider.error] || provider.error));
+    card.append(h('div', 'qb-provider-foot', age(provider.updatedAt)));
+    return card;
+  }
   const short = limits.filter((l) => period(l) === 'short').sort((a, b) => (a.windowSec || Infinity) - (b.windowSec || Infinity));
   const long = limits.filter((l) => period(l) === 'long').sort((a, b) => (a.windowSec || Infinity) - (b.windowSec || Infinity));
   const other = limits.filter((l) => period(l) === 'other');

@@ -99,7 +99,7 @@ test('quota selection preserves empty selections and explains missing data', asy
   await layout(page, [widget('quotas', { providers: [] })]);
   await expect(page.locator('.w-quotas')).toContainText('Nenhum serviço de IA selecionado');
   await layout(page, [widget('quotas', { providers: ['antigravity'] })]);
-  await expect(page.locator('.w-quotas')).toContainText('Dados indisponíveis');
+  await expect(page.locator('.w-quotas')).toContainText('Sem leitura de limites agora');
 });
 
 test('session sheet shows counters and keeps prompt content out of the panel', async ({ page }) => {

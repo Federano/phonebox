@@ -139,13 +139,16 @@ W.processes = {
       const keep = new Set(visible.map((g) => g.name));
       for (const [name, row] of rows) if (!keep.has(name)) { row.remove(); rows.delete(name); }
       list.querySelector('.fproc-empty')?.remove();
+      // Federano: a text is written only when it changed, so the second-by-second refresh does not lay out 100+ rows
+      const put = (el, v) => { if (el.textContent !== v) el.textContent = v; };
       for (const [index, g] of visible.entries()) {
         const row = rowFor(g);
-        row.querySelector('b').textContent = g.title || g.name;
-        row.querySelector('small').textContent = `${number(g.count, 0)} ${g.count === 1 ? 'instância' : 'instâncias'}${g.locked ? ' · protegido' : ''}`;
-        row.querySelector('.fproc-cpu').textContent = Number.isFinite(g.cpu) ? number(g.cpu) + '%' : '—';
-        row.querySelector('.fproc-memory').textContent = memory(g.memMb);
-        row.setAttribute('aria-pressed', String(g.name === selected));
+        put(row.querySelector('b'), g.title || g.name);
+        put(row.querySelector('small'), `${number(g.count, 0)} ${g.count === 1 ? 'instância' : 'instâncias'}${g.locked ? ' · protegido' : ''}`);
+        put(row.querySelector('.fproc-cpu'), Number.isFinite(g.cpu) ? number(g.cpu) + '%' : '—');
+        put(row.querySelector('.fproc-memory'), memory(g.memMb));
+        const pressed = String(g.name === selected);
+        if (row.getAttribute('aria-pressed') !== pressed) row.setAttribute('aria-pressed', pressed);
         if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
       }
       if (!visible.length) list.append(h('div', 'fproc-empty', !data

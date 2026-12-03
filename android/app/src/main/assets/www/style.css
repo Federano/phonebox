@@ -2233,3 +2233,7 @@ body[data-ftheme="01"] .mt-d .mt-a-title { font-weight: 300; }
 .w-jira .jr-groupbar .jr-group-open{color:var(--accent,#ee3c54)}
 .w-jira .jr-groupbar button:disabled{opacity:.5}
 .w-jira .jr-group-toggle{margin:8px 0;align-self:flex-start}
+
+/* long lists: rows off screen are not laid out or painted until they scroll in (keeps tab changes and refreshes smooth) */
+.w-jira .jr-r { content-visibility: auto; contain-intrinsic-size: auto 9cqw; }
+.fproc-row { content-visibility: auto; contain-intrinsic-size: auto 130px; }

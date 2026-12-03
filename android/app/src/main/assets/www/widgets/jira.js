@@ -187,7 +187,7 @@ W.jira = {
       r.onclick = () => openCase(t.key);
       return r;
     };
-    let lastView = '', lastAt = 0, lastNew = -1, popTag = '';
+    let drawGen = 0, lastView = '', lastAt = 0, lastNew = -1, popTag = '';
     const movePill = () => { const b = filters.querySelector('.jr-f.on'); if (!b) return; pill.style.left = b.offsetLeft + 'px'; pill.style.top = b.offsetTop + 'px'; pill.style.width = b.offsetWidth + 'px'; pill.style.height = b.offsetHeight + 'px'; };
     const bump = (el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
     function draw() {
@@ -255,7 +255,11 @@ W.jira = {
       }
       const needle = q.trim().toLowerCase();
       const shown = base.filter((t) => (!tagSel.size || tagSel.has(t.status)) && (!needle || `${t.key} ${t.title} ${t.client}`.toLowerCase().includes(needle)));
-      list.replaceChildren(...shown.map((t) => row(t, filter === 'today' || filter === 'handled' || filter === 'done', needle)));
+      // the first rows now, the rest in the next frame: a 200-case tab does not freeze the screen
+      const past = filter === 'today' || filter === 'handled' || filter === 'done';
+      list.replaceChildren(...shown.slice(0, 30).map((t) => row(t, past, needle)));
+      const gen = ++drawGen;
+      if (shown.length > 30) requestAnimationFrame(() => { if (gen === drawGen) list.append(...shown.slice(30).map((t) => row(t, past, needle))); });
       const view = [filter, [...tagSel].join(','), needle, proj].join('|');
       if (view !== lastView) [...list.children].slice(0, 14).forEach((el, i) => { el.style.setProperty('--i', i); el.classList.add('enter'); });
       lastView = view;

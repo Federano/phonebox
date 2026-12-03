@@ -62,7 +62,7 @@ W.forecast = {
   create(box, { o }) {
     const daily = o.mode === 'daily';
     const row = h('div', 'fc');
-    box.append(h('div', 'w-title', en(daily ? '7-day forecast' : 'Next hours'), h('span', 'w-sub', '')), row);
+    box.append(h('div', 'w-title', (document.documentElement.lang || '').startsWith('pt') ? (daily ? 'Previsão de 7 dias' : 'Próximas horas') : en(daily ? '7-day forecast' : 'Next hours'), h('span', 'w-sub', '')), row);
     return {
       update() {
         const w = D.weather;
